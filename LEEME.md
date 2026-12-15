@@ -631,6 +631,17 @@ y al final entregarte un **acta en Word**.
 
 ## 8. Problemas y soluciones
 
+**La instalación falla con «Failed to build 'pygame'» o «CERTIFICATE_VERIFY_FAILED / certificate has expired».**
+La causa habitual es que la PC tenga **Python 3.13 o superior** (por ejemplo 3.15): `pygame`
+no tiene paquete precompilado para esa versión, pip intenta compilarlo y falla al descargar
+las herramientas de compilación. Usa siempre **Python 3.11 o 3.12**. El `instalar.bat` actual
+ya lo detecta, ignora las versiones incompatibles e instala Python 3.12; además recrea el
+entorno `%LOCALAPPDATA%\NexoApp\venv` si estaba hecho con una versión no compatible.
+Si el mensaje de certificado aparece en una PC con Python 3.12, revisa que la **fecha y hora
+de Windows** sean correctas (un reloj atrasado hace caducar los certificados). Después borra
+`%LOCALAPPDATA%\NexoApp\venv` y ejecuta `instalar.bat` otra vez. El registro completo queda en
+`logs\instalacion.log`.
+
 **No abre la ventana.**
 Ejecuta `iniciar.bat` desde una consola: si falla, mostrará el error y `logs\nexo.log`
 tendrá el detalle. Si dice que faltan dependencias, corre `instalar.bat`.

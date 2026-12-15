@@ -43,8 +43,10 @@ Hecho para quien quiera su propio asistente potente en su PC, con **su propia cl
 
 - **Windows 10/11** (la app usa Tkinter, COM de Microsoft Office, OCR nativo de Windows y
   reconocimiento de voz; no está pensada para Linux/macOS).
-- **Python 3.11 o 3.12** (64 bits). Si no lo tienes, `instalar.bat` intenta instalarlo con
-  `winget`.
+- **Python 3.11 o 3.12** (64 bits). **No uses Python 3.13/3.15**: algunas dependencias
+  (como `pygame`) aún no tienen paquetes precompilados para esas versiones y la instalación
+  fallaría. El `instalar.bat` detecta la versión, ignora las incompatibles e instala Python
+  3.12 automáticamente si hace falta (con `winget` o desde python.org).
 - **Microsoft Office** (Word/Excel/PowerPoint) para las herramientas de Office. Sin Office,
   el resto (chat, PDF, OCR, web) sigue funcionando.
 - **Micrófono** y altavoces para los modos de voz (opcionales).
@@ -55,8 +57,13 @@ Hecho para quien quiera su propio asistente potente en su PC, con **su propia cl
 
 1. Clona o descarga este repositorio (botón verde **Code → Download ZIP** o `git clone`).
 2. Haz doble clic en **`instalar.bat`**. Crea el entorno virtual en
-   `%LOCALAPPDATA%\NexoApp\venv` e instala las dependencias.
+   `%LOCALAPPDATA%\NexoApp\venv` e instala las dependencias. Si ya existía un entorno hecho
+   con una versión incompatible (por ejemplo Python 3.15), lo recrea con Python 3.12.
 3. Haz doble clic en **`iniciar.bat`**. Se abre la ventana de NexoOffice.
+
+Si la instalación falla, revisa `logs\instalacion.log` y la sección **Problemas comunes** de
+más abajo. En una PC con Python 3.11/3.12 la instalación usa solo paquetes precompilados
+(ruedas) y no necesita compilar nada.
 
 La primera vez, pulsa **Ajustes → Proveedor / clave API**, elige proveedor, pega tu clave y
 pulsa **Probar conexión**. La clave se guarda **solo en tu equipo** (`config.json`, que está
@@ -170,6 +177,21 @@ $py = "$env:LOCALAPPDATA\NexoApp\venv\Scripts\python.exe"
 ```
 
 Las pruebas usan configuración temporal y claves ficticias: no tocan tu `config.json`.
+
+## Problemas comunes
+
+- **«Failed to build 'pygame'» o «CERTIFICATE_VERIFY_FAILED / certificate has expired»
+  durante la instalación**: casi siempre es porque la PC usa **Python 3.13/3.15**. `pygame`
+  no tiene paquete precompilado para esas versiones y pip intenta compilarlo. Usa el
+  `instalar.bat` actual: detecta la versión, instala Python 3.12 (con `winget` o desde
+  python.org) y recrea el entorno si estaba hecho con una versión incompatible. Si el error
+  de certificado aparece con Python 3.12, revisa la **fecha y hora de Windows**; luego borra
+  `%LOCALAPPDATA%\NexoApp\venv` y vuelve a ejecutar `instalar.bat`. El registro queda en
+  `logs/instalacion.log`.
+- **No abre la ventana**: ejecuta `iniciar.bat` desde una consola para ver el error; el detalle
+  queda en `logs/nexo.log`. Si faltan dependencias, ejecuta `instalar.bat`.
+- **La clave API no es válida**: cópiala completa y verifica que corresponda al proveedor
+  elegido. Con DeepSeek/OpenRouter necesitas saldo o un modelo gratuito.
 
 ## Contribuir y reportar problemas
 
