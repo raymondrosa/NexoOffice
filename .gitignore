@@ -1,9 +1,10 @@
-# --- Datos privados y locales (NUNCA se suben) ---
+﻿# --- Datos privados y locales (NUNCA se suben) ---
 config.json
 config.local.json
 .env
 .env.*
 memoria.md
+memorias/
 MisterBot-Ejemplo.py
 logs/
 ejemplos/*

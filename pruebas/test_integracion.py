@@ -1,4 +1,4 @@
-﻿"""Pruebas de integración del núcleo de Nexo.
+"""Pruebas de integración del núcleo de Nexo.
 
 No llaman a la API real: usan un modelo falso para verificar el bucle del agente.
 Ejecutar:  python -m pruebas.test_integracion
@@ -285,19 +285,24 @@ def _memoria():
     # Nunca escribir en la memoria real del usuario.
     temporal = Path(tempfile.gettempdir()) / "nexo_pruebas" / "memoria" / "memoria.md"
     temporal.parent.mkdir(parents=True, exist_ok=True)
-    originales = (memoria.RUTA_MEMORIA, agent_mod.RUTA_MEMORIA)
+    originales = (memoria.RUTA_MEMORIA, memoria.DIR_MEMORIAS, agent_mod.RUTA_MEMORIA)
     memoria.RUTA_MEMORIA = temporal
+    memoria.DIR_MEMORIAS = temporal.parent / "agentes"
     agent_mod.RUTA_MEMORIA = temporal
     try:
         cfg = _config()
         memoria.configurar(cfg)
+        memoria.configurar_agente("nexo")
         r = registry.ejecutar("recordar", {"dato": "prefiere documentos en español", "categoria": "preferencia"})
         assert "guardada" in r.lower(), r
         contenido = registry.ejecutar("consultar_memoria", {})
         assert "documentos en español" in contenido, contenido[-300:]
+        assert memoria.leer_agente("nexo").find("documentos en español") >= 0
+        assert "documentos en español" not in memoria.leer_agente("abet")
         return "ok"
     finally:
-        memoria.RUTA_MEMORIA, agent_mod.RUTA_MEMORIA = originales
+        memoria.RUTA_MEMORIA, memoria.DIR_MEMORIAS, agent_mod.RUTA_MEMORIA = originales
+        memoria.configurar_agente("nexo")
 
 
 @prueba("Agente: un turno con herramienta y respuesta final")
@@ -554,6 +559,103 @@ def _tope_lecturas():
     ]
     assert len(bloqueos) >= 2, len(bloqueos)
     return f"{len(bloqueos)} lecturas bloqueadas"
+
+
+@prueba("Memoria: cada asistente guarda sus propias notas y la autoextracción")
+def _memoria_por_agente():
+    from nexo import memoria
+
+    base = Path(tempfile.gettempdir()) / "nexo_pruebas" / "memoria_agentes"
+    base.mkdir(parents=True, exist_ok=True)
+    originales = (memoria.RUTA_MEMORIA, memoria.DIR_MEMORIAS)
+    try:
+        memoria.RUTA_MEMORIA = base / "memoria.md"
+        memoria.DIR_MEMORIAS = base / "agentes"
+        if memoria.RUTA_MEMORIA.exists():
+            memoria.RUTA_MEMORIA.unlink()
+        if memoria.DIR_MEMORIAS.exists():
+            for archivo in memoria.DIR_MEMORIAS.glob("*.md"):
+                archivo.unlink()
+        memoria.configurar(_config())
+        memoria.configurar_agente("abet")
+        registry.ejecutar(
+            "recordar", {"dato": "prefiere rúbricas con niveles 1-4", "categoria": "preferencia"}
+        )
+        memoria.configurar_agente("misterbot")
+        registry.ejecutar(
+            "recordar", {"dato": "trabaja con ABET", "categoria": "proyecto"}
+        )
+        assert "niveles 1-4" in memoria.leer_agente("abet")
+        assert "niveles 1-4" not in memoria.leer_agente("misterbot")
+        assert "trabaja con ABET" in memoria.leer_agente("misterbot")
+        texto_abet = memoria.leer_para("abet")
+        assert "niveles 1-4" in texto_abet and "trabaja con ABET" not in texto_abet
+
+        class ClienteFalso:
+            def conversar(self, mensajes, herramientas=None, on_delta=None, max_tokens=None):
+                return {
+                    "contenido": (
+                        '```json\n{"hechos": ["El usuario se llama Profe Prueba", '
+                        '"Prefiere respuestas breves"]}\n```'
+                    )
+                }
+
+        hechos = memoria.extraer_hechos(
+            "Hola, me llamo Profe Prueba y prefiero respuestas breves",
+            "Anotado.",
+            cliente=ClienteFalso(),
+        )
+        assert hechos == [
+            "El usuario se llama Profe Prueba",
+            "Prefiere respuestas breves",
+        ], hechos
+        assert memoria.guardar_hechos(hechos + hechos, "abet") == 2
+        assert memoria.guardar_hechos(hechos, "abet") == 0, "guardó duplicados"
+        assert "Profe Prueba" in memoria.leer_agente("abet")
+        assert "Profe Prueba" not in memoria.leer_agente("misterbot")
+        memoria.configurar_agente("abet")
+        memoria.olvidar_memoria("Profe Prueba")
+        assert "Profe Prueba" not in memoria.leer_agente("abet")
+        return "notas por agente, autoextracción y borrado"
+    finally:
+        memoria.RUTA_MEMORIA, memoria.DIR_MEMORIAS = originales
+        memoria.configurar_agente("nexo")
+
+
+@prueba("Web: enlaces de Bing, extracción HTML y orquestación de investigación")
+def _web_utilidades():
+    import base64
+    from unittest import mock
+
+    from nexo.tools import web
+
+    destino = "https://example.com/nota"
+    codificado = base64.urlsafe_b64encode(destino.encode()).decode().rstrip("=")
+    href = f"https://www.bing.com/ck/a?!&&u=a1{codificado}&ntb=1"
+    assert web._normalizar_enlace(href) == destino, web._normalizar_enlace(href)
+
+    titulo, texto = web._extraer_html(
+        b"<html><head><title>Hola</title></head><body><nav>Men\xc3\xba</nav>"
+        b"<main>Contenido <b>real</b></main></body></html>",
+        "https://x.test",
+    )
+    assert titulo == "Hola", titulo
+    assert "Contenido" in texto and "real" in texto and "Men" not in texto, texto
+
+    resultados = [
+        {"titulo": "A", "url": "https://a.test", "resumen": "resumen A"},
+        {"titulo": "B", "url": "https://b.test", "resumen": "resumen B"},
+    ]
+    with mock.patch.object(
+        web, "_intentar_busqueda", return_value=("DuckDuckGo", resultados, [])
+    ), mock.patch.object(
+        web, "leer_pagina", return_value="Contenido leído de la página"
+    ) as leida:
+        salida = web.investigar_web("consulta", max_paginas=1, max_caracteres=1000)
+    assert "Contenido leído" in salida and "https://a.test" in salida, salida
+    assert "https://b.test" in salida, salida
+    assert leida.call_count == 1, leida.call_count
+    return "Bing, HTML e investigación"
 
 
 def resumen() -> int:

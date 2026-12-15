@@ -518,6 +518,66 @@ def _procesar_turno():
         app._cerrar()
 
 
+@prueba("El menú desplegable muestra y oculta las opciones")
+def _menu():
+    from types import SimpleNamespace
+
+    from nexo.gui import VentanaNexo
+
+    app = VentanaNexo(config=_config())
+    app.withdraw()
+    try:
+        assert app.panel_menu.winfo_manager() == "", "el menú debe empezar oculto"
+        assert app.boton_menu.cget("text") == "☰ Menú"
+        for nombre in ("boton_voz", "boton_continuo", "boton_interprete", "boton_reunion"):
+            assert hasattr(app, nombre) and getattr(app, nombre).winfo_exists(), nombre
+        app._alternar_menu()
+        app.update()
+        assert app.panel_menu.winfo_manager() == "place", app.panel_menu.winfo_manager()
+        app._clic_fuera_menu(SimpleNamespace(widget=app.chat))
+        app.update()
+        assert app.panel_menu.winfo_manager() == "", "no se cerró al hacer clic fuera"
+        app._alternar_menu()
+        app.update()
+        marcado = []
+        app._ejecutar_opcion(lambda: marcado.append(True))
+        assert marcado == [True] and app.panel_menu.winfo_manager() == ""
+        assert app.agente.memoria_auto is True, "la app real debe activar la memoria automática"
+        return "menú y memoria automática"
+    finally:
+        app._cerrar()
+
+
+@prueba("Ajustes: fuente y tamaño del chat se aplican y se guardan")
+def _fuente_chat():
+    from tkinter import font as tkfont
+
+    from nexo.gui import PanelAjustes, VentanaNexo
+
+    app = VentanaNexo(config=_config())
+    app.withdraw()
+    try:
+        panel = PanelAjustes(app)
+        panel.update_idletasks()
+        assert hasattr(panel, "var_fuente"), "falta el selector de fuente"
+        assert hasattr(panel, "var_tamano"), "falta el selector de tamaño"
+        panel.var_fuente.set("Georgia")
+        panel.var_tamano.set("14")
+        panel._guardar()
+        assert app.config_obj.get("fuente_chat") == "Georgia", app.config_obj.get("fuente_chat")
+        assert int(app.config_obj.get("tamano_fuente")) == 14
+        assert app.chat._fuente == "Georgia", app.chat._fuente
+        assert app.chat._tamanio == 14, app.chat._tamanio
+        app._agregar_usuario("Prueba de fuente")
+        etiqueta = app.chat._items[-1]["label"]
+        fuente = tkfont.Font(font=etiqueta.cget("font")).actual()
+        assert str(fuente["family"]).lower().startswith("georgia"), fuente
+        assert abs(int(fuente["size"])) == 14, fuente
+        return "Georgia 14"
+    finally:
+        app._cerrar()
+
+
 def resumen() -> int:
     total = len(_resultados)
     bien = sum(1 for _, ok, _ in _resultados if ok)

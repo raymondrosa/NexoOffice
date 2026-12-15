@@ -39,6 +39,17 @@ BURBUJA_USUARIO = "#d9fdd3"
 BURBUJA_ASISTENTE = "#ffffff"
 FUENTE = "Segoe UI"
 MONO = "Consolas"
+FUENTES_CHAT = (
+    "Segoe UI",
+    "Calibri",
+    "Arial",
+    "Verdana",
+    "Tahoma",
+    "Georgia",
+    "Trebuchet MS",
+    "Consolas",
+)
+TAMANOS_CHAT = ("9", "10", "11", "12", "13", "14", "16", "18", "20")
 
 from .voces import (  # noqa: E402  (catálogo de voces neuronales)
     VOZ_ES_DEFECTO,
@@ -186,11 +197,20 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
         self.var_temperatura = tk.DoubleVar(value=float(self.config_obj.temperatura))
         self.var_pasos = tk.IntVar(value=int(self.config_obj.max_pasos))
         self.var_confirmar = tk.BooleanVar(value=bool(self.config_obj.confirmar_acciones))
+        self.var_memoria_auto = tk.BooleanVar(
+            value=bool(self.config_obj.get("memoria_automatica", True))
+        )
         self.var_voz = tk.BooleanVar(value=bool(self.config_obj.voz_activa))
         self.var_leer = tk.BooleanVar(value=bool(self.config_obj.voz_leer_respuestas))
         self.var_avisos = tk.BooleanVar(value=bool(self.config_obj.get("avisos_sonoros", True)))
         self.var_vision = tk.StringVar(value=str(self.config_obj.get("modelo_vision") or ""))
         self.var_fondo = tk.StringVar(value=str(self.config_obj.get("fondo_chat") or ""))
+        self.var_fuente = tk.StringVar(value=str(self.config_obj.get("fuente_chat") or FUENTE))
+        try:
+            tamano_actual = int(self.config_obj.get("tamano_fuente") or 11)
+        except (TypeError, ValueError):
+            tamano_actual = 11
+        self.var_tamano = tk.StringVar(value=str(tamano_actual))
         self.var_voz_nombre = tk.StringVar(
             value=etiqueta_de(
                 self.config_obj.voz_nombre or VOZ_ES_DEFECTO, "es"
@@ -389,6 +409,30 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
         self.padre._boton(marco_fondo, "Quitar", self._quitar_fondo, ancho=7).pack(
             side="left", padx=(6, 0)
         )
+
+        fila += 1
+        self._etiqueta(cont, "Fuente del chat").grid(row=fila, column=0, sticky="w", pady=4)
+        ttk.Combobox(
+            cont,
+            textvariable=self.var_fuente,
+            values=list(FUENTES_CHAT),
+            state="readonly",
+            font=(FUENTE, 10),
+            width=24,
+            style="Nexo.TCombobox",
+        ).grid(row=fila, column=1, columnspan=2, sticky="w", pady=4)
+
+        fila += 1
+        self._etiqueta(cont, "Tamaño de letra").grid(row=fila, column=0, sticky="w", pady=4)
+        ttk.Combobox(
+            cont,
+            textvariable=self.var_tamano,
+            values=list(TAMANOS_CHAT),
+            state="readonly",
+            font=(FUENTE, 10),
+            width=6,
+            style="Nexo.TCombobox",
+        ).grid(row=fila, column=1, sticky="w", pady=4)
 
         fila += 1
         self._etiqueta(cont, "Proveedor de IA").grid(row=fila, column=0, sticky="w", pady=(14, 4))
@@ -632,6 +676,21 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
             cont,
             text="Pedir confirmación antes de acciones peligrosas (recomendado)",
             variable=self.var_confirmar,
+            bg=FONDO,
+            fg=TEXTO,
+            selectcolor=PANEL_ALT,
+            activebackground=FONDO,
+            activeforeground=TEXTO,
+            font=(FUENTE, 10),
+            anchor="w",
+            highlightthickness=0,
+        ).grid(row=fila, column=0, columnspan=3, sticky="w", pady=2)
+
+        fila += 1
+        tk.Checkbutton(
+            cont,
+            text="Memoria automática: guardar datos duraderos de cada asistente",
+            variable=self.var_memoria_auto,
             bg=FONDO,
             fg=TEXTO,
             selectcolor=PANEL_ALT,
@@ -893,6 +952,7 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
         cfg.temperatura = round(float(self.var_temperatura.get()), 2)
         cfg.max_pasos = max(3, min(int(self.var_pasos.get()), 60))
         cfg.confirmar_acciones = bool(self.var_confirmar.get())
+        cfg.memoria_automatica = bool(self.var_memoria_auto.get())
         cfg.voz_activa = bool(self.var_voz.get())
         cfg.voz_leer_respuestas = bool(self.var_leer.get())
         cfg.avisos_sonoros = bool(self.var_avisos.get())
@@ -920,6 +980,11 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
         cfg.clave_busqueda = self.var_clave_busqueda.get().strip()
         cfg.modelo_vision = self.var_vision.get().strip()
         cfg.fondo_chat = self.var_fondo.get().strip()
+        cfg.fuente_chat = self.var_fuente.get().strip() or FUENTE
+        try:
+            cfg.tamano_fuente = max(8, min(int(self.var_tamano.get()), 28))
+        except (TypeError, ValueError):
+            cfg.tamano_fuente = 11
 
         # Recuerda la clave de este proveedor sin borrar las de los demás.
         cfg.recordar_clave(cfg.proveedor, cfg.api_key)
@@ -984,7 +1049,8 @@ class DialogoOficina(tk.Toplevel):
         tk.Label(
             cabecera,
             text="Elige quién te atiende o deja «Auto» para que la oficina asigne el agente "
-            "según la tarea (recomendado).",
+            "según la tarea. Con «Editar» cambias el nombre o los datos de cualquier agente; "
+            "con «Nuevo colaborador» creas uno tuyo.",
             bg=PANEL,
             fg=TENUE,
             font=(FUENTE, 9),
@@ -1073,14 +1139,10 @@ class DialogoOficina(tk.Toplevel):
 
     def _editar(self) -> None:
         agente = self._agente_elegido()
-        if not str(agente.id).startswith("custom_"):
-            messagebox.showinfo(
-                "Colaboradores",
-                "Solo se pueden editar los colaboradores personalizados que creaste.",
-                parent=self,
-            )
-            return
-        DialogoColaborador(self.padre, self, agente)
+        if str(agente.id).startswith("custom_"):
+            DialogoColaborador(self.padre, self, agente)
+        else:
+            DialogoNombreAgente(self.padre, self, agente)
 
     def _eliminar(self) -> None:
         agente = self._agente_elegido()
@@ -1103,6 +1165,9 @@ class DialogoOficina(tk.Toplevel):
             for item in (cfg.get("colaboradores") or [])
             if str(item.get("id")) != agente.id
         ]
+        nombres = dict(cfg.get("nombres_agentes") or {})
+        nombres.pop(agente.id, None)
+        cfg.nombres_agentes = nombres
         if str(cfg.get("agente_oficina") or "") == agente.id:
             cfg.agente_oficina = "auto"
         try:
@@ -1246,6 +1311,210 @@ class DialogoColaborador(tk.Toplevel):
             self.oficina_dialog._recargar()
         except Exception:  # noqa: BLE001
             log.debug("No se pudo recargar el diálogo de oficina", exc_info=True)
+
+
+class DialogoNombreAgente(tk.Toplevel):
+    """Cambiar el nombre visible de cualquier asistente (también los de fábrica)."""
+
+    def __init__(self, padre: "VentanaNexo", oficina_dialog: DialogoOficina, agente):
+        super().__init__(padre)
+        self.padre = padre
+        self.oficina_dialog = oficina_dialog
+        self.agente = agente
+        self.config_obj: Config = padre.config_obj
+        self.title("Cambiar nombre del asistente")
+        self.configure(bg=FONDO)
+        self.transient(padre)
+        self.grab_set()
+        self.resizable(False, False)
+
+        cuerpo = tk.Frame(self, bg=FONDO, padx=18, pady=14)
+        cuerpo.pack(fill="both", expand=True)
+        tk.Label(
+            cuerpo, text="Nombre del asistente", bg=FONDO, fg=TEXTO, font=(FUENTE, 10)
+        ).pack(anchor="w")
+        self.var_nombre = tk.StringVar(value=agente.nombre)
+        campo = tk.Entry(
+            cuerpo,
+            textvariable=self.var_nombre,
+            bg=PANEL_ALT,
+            fg=TEXTO,
+            insertbackground=TEXTO,
+            relief="flat",
+            font=(FUENTE, 11),
+            width=38,
+            highlightthickness=1,
+            highlightbackground=BORDE,
+            highlightcolor=ACENTO,
+        )
+        campo.pack(fill="x", pady=(4, 8))
+        campo.focus_set()
+        campo.select_range(0, "end")
+        tk.Label(
+            cuerpo,
+            text="Se usa en la pestaña, la cabecera y como identidad del asistente.",
+            bg=FONDO,
+            fg=TENUE,
+            font=(FUENTE, 8),
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w")
+
+        pie = tk.Frame(self, bg=PANEL, padx=16, pady=10)
+        pie.pack(fill="x")
+        padre._boton(pie, "Guardar", self._guardar, ancho=10, acento=True).pack(side="right")
+        padre._boton(pie, "Cancelar", self.destroy, ancho=10).pack(side="right", padx=(0, 8))
+
+    def _guardar(self) -> None:
+        from .oficina import OFICINA
+
+        nombre = " ".join(self.var_nombre.get().split())
+        if not nombre:
+            messagebox.showinfo("Asistente", "Escribe un nombre.", parent=self)
+            return
+        cfg = self.config_obj
+        agente = self.agente
+        nombres = dict(cfg.get("nombres_agentes") or {})
+        if str(agente.id).startswith("custom_"):
+            lista = [
+                dict(item)
+                for item in (cfg.get("colaboradores") or [])
+                if isinstance(item, dict)
+            ]
+            for item in lista:
+                if str(item.get("id")) == agente.id:
+                    item["nombre"] = nombre
+                    item["corto"] = nombre[:12]
+                    break
+            cfg.colaboradores = lista
+            nombres.pop(agente.id, None)
+            cfg.nombres_agentes = nombres
+        else:
+            original = next((a.nombre for a in OFICINA if a.id == agente.id), "")
+            if nombre == original:
+                nombres.pop(agente.id, None)
+            else:
+                nombres[agente.id] = nombre
+            cfg.nombres_agentes = nombres
+        try:
+            cfg.guardar()
+        except OSError as exc:
+            messagebox.showerror("Asistente", f"No se pudo guardar:\n{exc}", parent=self)
+            return
+        self.padre._refrescar_agentes()
+        self.padre._actualizar_agente_etiqueta()
+        self.destroy()
+        try:
+            self.oficina_dialog._recargar()
+        except Exception:  # noqa: BLE001
+            log.debug("No se pudo recargar el diálogo de oficina", exc_info=True)
+
+
+class DialogoMemoria(tk.Toplevel):
+    """Muestra la memoria persistente del asistente actual y la compartida."""
+
+    def __init__(self, padre: "VentanaNexo"):
+        super().__init__(padre)
+        self.padre = padre
+        self.config_obj: Config = padre.config_obj
+        self.title("Memoria persistente")
+        self.configure(bg=FONDO)
+        self.transient(padre)
+        try:
+            ancho = max(600, min(760, self.winfo_screenwidth() - 120))
+            alto = max(460, min(620, self.winfo_screenheight() - 160))
+            self.geometry(f"{ancho}x{alto}+{padre.winfo_rootx() + 60}+{padre.winfo_rooty() + 40}")
+        except Exception:  # noqa: BLE001
+            self.geometry("700x560")
+
+        from . import oficina as oficina_mod
+
+        self.agente = oficina_mod.resolver(
+            str(self.config_obj.get("agente_oficina") or "auto"),
+            "",
+            perfil=str(self.config_obj.get("perfil") or ""),
+            config=self.config_obj,
+        )
+        cabecera = tk.Frame(self, bg=PANEL, padx=18, pady=12)
+        cabecera.pack(fill="x")
+        tk.Label(
+            cabecera,
+            text=f"Memoria de {self.agente.emoji} {self.agente.nombre}",
+            bg=PANEL,
+            fg=TEXTO,
+            font=(FUENTE, 13, "bold"),
+        ).pack(anchor="w")
+        tk.Label(
+            cabecera,
+            text=(
+                "Cada asistente guarda sus propias notas en memorias/<id>.md y las comparte "
+                "con la memoria común (memoria.md). Se guardan solas al detectar datos "
+                "duraderos; también puedes pedir «recuerda que…»."
+            ),
+            bg=PANEL,
+            fg=TENUE,
+            font=(FUENTE, 9),
+            justify="left",
+            wraplength=660,
+        ).pack(anchor="w", pady=(4, 0))
+
+        cuerpo = tk.Frame(self, bg=FONDO, padx=16, pady=12)
+        cuerpo.pack(fill="both", expand=True)
+
+        def seccion(titulo: str) -> tk.Text:
+            tk.Label(
+                cuerpo, text=titulo, bg=FONDO, fg=ACENTO_SUAVE, font=(FUENTE, 10, "bold")
+            ).pack(anchor="w", pady=(8, 2))
+            texto = tk.Text(
+                cuerpo,
+                bg=PANEL,
+                fg=TEXTO,
+                relief="flat",
+                font=(FUENTE, 10),
+                height=7,
+                wrap="word",
+                padx=8,
+                pady=6,
+                highlightthickness=1,
+                highlightbackground=BORDE,
+            )
+            texto.pack(fill="both", expand=True)
+            return texto
+
+        self.txt_agente = seccion(f"Notas propias de {self.agente.nombre}")
+        self.txt_comunal = seccion("Notas compartidas de la oficina (memoria.md)")
+
+        pie = tk.Frame(self, bg=PANEL, padx=16, pady=10)
+        pie.pack(fill="x")
+        padre._boton(
+            pie, "Borrar memoria de este asistente", self._borrar_agente, ancho=28
+        ).pack(side="left")
+        padre._boton(pie, "Cerrar", self.destroy, ancho=10, acento=True).pack(side="right")
+        self._refrescar()
+
+    def _refrescar(self) -> None:
+        from . import memoria as memoria_mod
+
+        propio = memoria_mod.leer_agente(self.agente.id, 6000) or "(todavía no hay notas)"
+        comun = memoria_mod.leer_compartida(4000) or "(todavía no hay notas compartidas)"
+        for campo, contenido in ((self.txt_agente, propio), (self.txt_comunal, comun)):
+            campo.configure(state="normal")
+            campo.delete("1.0", "end")
+            campo.insert("1.0", contenido)
+            campo.configure(state="disabled")
+
+    def _borrar_agente(self) -> None:
+        from . import memoria as memoria_mod
+
+        if not messagebox.askyesno(
+            "Borrar memoria",
+            f"¿Borrar todas las notas propias de «{self.agente.nombre}»?\n"
+            "La memoria compartida no se toca.",
+            parent=self,
+        ):
+            return
+        memoria_mod.limpiar_agente(self.agente.id)
+        self._refrescar()
 
 
 # ================================================================ catálogo
@@ -1532,7 +1801,7 @@ class VentanaNexo(tk.Tk):
         self._poner_icono()
 
         rutas.configurar(self.config_obj)
-        self.agente = Agente(self.config_obj, emit=self.emitir)
+        self.agente = Agente(self.config_obj, emit=self.emitir, memoria_auto=True)
         self._aplicar_confirmador()
 
         self._construir()
@@ -1600,29 +1869,33 @@ class VentanaNexo(tk.Tk):
         botones = tk.Frame(cabecera, bg=PANEL)
         botones.pack(side="right")
 
-        self.boton_reunion = self._boton(botones, "Reunión", self._iniciar_reunion)
-        self.boton_reunion.pack(side="right", padx=3)
-        self.boton_interprete = self._boton(botones, "Intérprete", self._iniciar_interprete)
-        self.boton_interprete.pack(side="right", padx=3)
-        self.boton_continuo = self._boton(botones, "Manos libres", self._alternar_continuo)
-        self.boton_continuo.pack(side="right", padx=3)
-        self.boton_voz = self._boton(botones, "Voz: sí", self._alternar_voz)
-        self.boton_voz.pack(side="right", padx=3)
-        self._boton(botones, "Ajustes", self._abrir_ajustes).pack(side="right", padx=3)
-        self._boton(botones, "Oficina", self._abrir_oficina).pack(side="right", padx=3)
-        self._boton(botones, "Limpiar chat", self._limpiar_chat).pack(side="right", padx=3)
+        self.boton_menu = self._boton(botones, "☰ Menú", self._alternar_menu)
+        self.boton_menu.pack(side="right")
+
+        # Panel desplegable (oculto hasta pulsar «☰ Menú»).
+        self.panel_menu = tk.Frame(
+            self, bg=PANEL, highlightthickness=1, highlightbackground=BORDE, padx=8, pady=8
+        )
+        self._crear_opciones_menu()
 
         # --- pestaña de selección de agentes (siempre visible)
         self.barra_agentes = tk.Frame(self, bg=PANEL, padx=10, pady=5)
         self.barra_agentes.pack(fill="x", side="top")
         tk.Frame(self, bg=BORDE, height=1).pack(fill="x", side="top")
         self._refrescar_agentes()
+        self.bind("<Escape>", lambda _e: self._ocultar_menu(), add="+")
+        self.bind("<Button-1>", self._clic_fuera_menu, add="+")
 
         # --- chat (se empaqueta al final para que la entrada tenga su espacio)
         cuerpo = tk.Frame(self, bg=FONDO)
 
         from .chatview import ChatView
 
+        fuente_chat = str(self.config_obj.get("fuente_chat") or FUENTE)
+        try:
+            tamano_chat = int(self.config_obj.get("tamano_fuente") or 11)
+        except (TypeError, ValueError):
+            tamano_chat = 11
         self.chat = ChatView(
             cuerpo,
             fondo=FONDO,
@@ -1631,8 +1904,8 @@ class VentanaNexo(tk.Tk):
             color_error="#fdecea",
             color_texto=TEXTO,
             color_tenue=TENUE,
-            fuente=FUENTE,
-            tamanio=10,
+            fuente=fuente_chat,
+            tamanio=tamano_chat,
             fondo_imagen=str(self.config_obj.get("fondo_chat") or ""),
         )
         self.chat.pack(fill="both", expand=True)
@@ -1668,7 +1941,7 @@ class VentanaNexo(tk.Tk):
             relief="flat",
             height=3,
             wrap="word",
-            font=(FUENTE, 11),
+            font=(fuente_chat, max(9, tamano_chat)),
             padx=10,
             pady=8,
             highlightthickness=0,
@@ -1738,6 +2011,7 @@ class VentanaNexo(tk.Tk):
         rutas.configurar(cfg)
         self.agente.recargar_llm()
         self._aplicar_confirmador()
+        self._aplicar_fuente_chat()
         self._voz = None  # se recrea con la nueva configuración
         self._voz_fallida = False
         herramientas = len(registry.todas())
@@ -1750,6 +2024,22 @@ class VentanaNexo(tk.Tk):
         )
 
     # ------------------------------------------------------------ chat
+    def _aplicar_fuente_chat(self) -> None:
+        """Aplica la fuente y el tamaño elegidos al chat y a la entrada."""
+        fuente = str(self.config_obj.get("fuente_chat") or FUENTE)
+        try:
+            tamano = max(8, min(int(self.config_obj.get("tamano_fuente") or 11), 28))
+        except (TypeError, ValueError):
+            tamano = 11
+        try:
+            self.chat.set_fuente(fuente, tamano)
+        except Exception:  # noqa: BLE001
+            log.debug("No se pudo aplicar la fuente al chat", exc_info=True)
+        try:
+            self.entrada.configure(font=(fuente, max(9, tamano)))
+        except Exception:  # noqa: BLE001
+            log.debug("No se pudo aplicar la fuente a la entrada", exc_info=True)
+
     def _insertar(self, texto: str, *etiquetas) -> None:
         etiqueta = etiquetas[0] if etiquetas else "mensaje"
         self.chat.insertar(texto, etiqueta)
@@ -1770,7 +2060,7 @@ class VentanaNexo(tk.Tk):
         self._agregar_sistema(
             "NexoOffice está listo: una oficina con varios agentes de IA que trabajan "
             "contigo según la tarea. Elige el agente en la pestaña de arriba (o déjalo en "
-            "«Auto»).\nAgentes: MisterBot académico, Evaluador ABET, Revisor de Cálculos, "
+            "«Auto»).\nAgentes: MisterBot académico, Asesor, Revisor de Cálculos, "
             "Redactor, Tutor, Planificador, Analista de Datos, Documentos e Investigador Web.\n"
             "Nuevo: botón «Reunión» para tomar apuntes de una reunión y generar un acta en Word."
         )
@@ -1791,6 +2081,86 @@ class VentanaNexo(tk.Tk):
     # ------------------------------------------------------------ oficina
     def _abrir_oficina(self) -> None:
         DialogoOficina(self)
+
+    def _abrir_memoria(self) -> None:
+        DialogoMemoria(self)
+
+    # ------------------------------------------------------------ menú
+    def _crear_opciones_menu(self) -> None:
+        """Crea las opciones del menú desplegable de la cabecera."""
+
+        def cabecera(texto: str) -> None:
+            tk.Label(
+                self.panel_menu,
+                text=texto,
+                bg=PANEL,
+                fg=TENUE,
+                font=(FUENTE, 8, "bold"),
+                anchor="w",
+            ).pack(fill="x", pady=(4, 2))
+
+        def separador() -> None:
+            tk.Frame(self.panel_menu, bg=BORDE, height=1).pack(fill="x", pady=4)
+
+        def opcion(texto: str, accion):
+            boton = self._boton(
+                self.panel_menu, texto, lambda: self._ejecutar_opcion(accion)
+            )
+            boton.configure(anchor="w", padx=12, pady=6)
+            boton.pack(fill="x", pady=1)
+            return boton
+
+        cabecera("NEXOFFICE")
+        opcion("Limpiar chat", self._limpiar_chat)
+        opcion("Oficina (colaboradores)", self._abrir_oficina)
+        opcion("Memoria…", self._abrir_memoria)
+        opcion("Ajustes", self._abrir_ajustes)
+        separador()
+        cabecera("MODOS DE VOZ")
+        self.boton_voz = opcion("Voz: sí", self._alternar_voz)
+        self.boton_continuo = opcion("Manos libres", self._alternar_continuo)
+        self.boton_interprete = opcion("Intérprete", self._iniciar_interprete)
+        self.boton_reunion = opcion("Reunión", self._iniciar_reunion)
+
+    def _alternar_menu(self) -> None:
+        """Muestra u oculta el menú desplegable."""
+        try:
+            if self.panel_menu.winfo_manager():
+                self._ocultar_menu()
+                return
+            self.update_idletasks()
+            y = self.barra_agentes.winfo_y() + self.barra_agentes.winfo_height() + 2
+            self.panel_menu.place(relx=1.0, x=-12, y=y, anchor="ne")
+            self.panel_menu.lift()
+        except Exception:  # noqa: BLE001
+            log.debug("No se pudo mostrar el menú", exc_info=True)
+
+    def _ocultar_menu(self) -> None:
+        try:
+            self.panel_menu.place_forget()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _ejecutar_opcion(self, accion) -> None:
+        """Cierra el menú y ejecuta la acción elegida."""
+        self._ocultar_menu()
+        try:
+            accion()
+        except Exception:  # noqa: BLE001
+            log.exception("Falló una opción del menú")
+
+    def _clic_fuera_menu(self, evento) -> None:
+        try:
+            if not self.panel_menu.winfo_manager():
+                return
+            actual = evento.widget
+            while actual is not None:
+                if actual in (self.panel_menu, self.boton_menu):
+                    return
+                actual = getattr(actual, "master", None)
+            self._ocultar_menu()
+        except Exception:  # noqa: BLE001
+            pass
 
     def _refrescar_agentes(self) -> None:
         """Redibuja la pestaña de selección de agentes (Auto + colaboradores)."""

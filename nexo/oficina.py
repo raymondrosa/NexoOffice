@@ -64,13 +64,13 @@ OFICINA: tuple[AgenteOficina, ...] = (
     ),
     AgenteOficina(
         id="abet",
-        nombre="Evaluador ABET",
+        nombre="Asesor",
         emoji="🎯",
-        descripcion="Rúbricas y acreditación",
+        descripcion="Rúbricas, evaluación y acreditación",
         rol=(
-            "Eres el Evaluador ABET: portafolios, Student Outcomes (SO 1–7), indicadores, "
-            "niveles de logro y rúbricas. Cita el criterio ABET concreto y justifica la "
-            "calificación con fortalezas, áreas de mejora y evidencias."
+            "Eres el Asesor: portafolios, Student Outcomes (SO 1–7), indicadores, niveles "
+            "de logro y rúbricas. Cita el criterio ABET concreto y justifica la calificación "
+            "con fortalezas, áreas de mejora y evidencias."
         ),
         palabras_clave=(
             "abet", "student outcome", "resultado de estudiante", "portafolio", "rubrica",
@@ -190,7 +190,7 @@ _CACHE_NORMAL: dict[str, str] = {}
 _CORTOS = {
     "nexo": "Nexo",
     "misterbot": "MisterBot",
-    "abet": "ABET",
+    "abet": "Asesor",
     "calculos": "Cálculos",
     "redactor": "Redactor",
     "tutor": "Tutor",
@@ -255,20 +255,38 @@ def _colaboradores(config) -> list[AgenteOficina]:
     return agentes
 
 
+def _con_nombre_personalizado(agente: AgenteOficina, config) -> AgenteOficina:
+    """Aplica el nombre editado por el usuario (sirve para agentes de fábrica)."""
+    if config is None:
+        return agente
+    try:
+        nombres = config.get("nombres_agentes", {})
+    except Exception:  # noqa: BLE001
+        return agente
+    if not isinstance(nombres, dict):
+        return agente
+    nuevo = " ".join(str(nombres.get(agente.id) or "").split())
+    if not nuevo or nuevo == agente.nombre:
+        return agente
+    from dataclasses import replace
+
+    return replace(agente, nombre=nuevo, corto=nuevo[:12])
+
+
 def listar(config=None) -> list[AgenteOficina]:
     """Agentes disponibles: los de fábrica y los colaboradores personalizados."""
-    return list(OFICINA) + _colaboradores(config)
+    return [_con_nombre_personalizado(agente, config) for agente in OFICINA] + [
+        _con_nombre_personalizado(agente, config) for agente in _colaboradores(config)
+    ]
 
 
 def obtener(identificador: Optional[str], config=None) -> AgenteOficina:
     """Agente por id; si no existe, el coordinador (nunca falla)."""
     clave = str(identificador or "").strip()
-    if clave in _POR_ID:
-        return _POR_ID[clave]
-    for agente in _colaboradores(config):
+    for agente in listar(config):
         if agente.id == clave:
             return agente
-    return _POR_ID["nexo"]
+    return _con_nombre_personalizado(_POR_ID["nexo"], config)
 
 
 def detectar(texto: str, predeterminado: str = "nexo", config=None) -> AgenteOficina:
@@ -278,11 +296,11 @@ def detectar(texto: str, predeterminado: str = "nexo", config=None) -> AgenteOfi
         return obtener(predeterminado, config)
     # Una petición de explicación siempre va al tutor, aunque mencione otra área.
     if any(pista in normal for pista in ("explicame", "no entiendo", "ensename", "tutorial", "paso a paso")):
-        return _POR_ID["tutor"]
+        return obtener("tutor", config)
     agentes = listar(config)
     mejor = obtener(predeterminado, config)
     if mejor.id not in {agente.id for agente in agentes}:
-        mejor = _POR_ID["nexo"]
+        mejor = obtener("nexo", config)
     mejor_puntos = 0
     for agente in agentes:
         puntos = sum(1 for clave in agente.palabras_clave if _normalizar(clave) in normal)

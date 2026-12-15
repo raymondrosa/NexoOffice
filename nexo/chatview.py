@@ -281,6 +281,28 @@ class ChatView(tk.Frame):
         except tk.TclError:
             pass
 
+    def set_fuente(self, fuente: str, tamanio: int) -> None:
+        """Cambia la tipografía del chat y redibuja los mensajes existentes."""
+        self._fuente = str(fuente or "").strip() or self._fuente
+        try:
+            self._tamanio = max(8, int(tamanio))
+        except (TypeError, ValueError):
+            pass
+        tamano_linea = max(8, self._tamanio - 2)
+        for item in self._items:
+            try:
+                if item.get("label") is not None:
+                    item["label"].configure(font=(self._fuente, self._tamanio))
+                elif item.get("item") is not None:
+                    estilo = "italic" if item.get("cursiva") else "normal"
+                    self._lienzo.itemconfigure(
+                        item["item"], font=(self._fuente, tamano_linea, estilo)
+                    )
+            except tk.TclError:
+                continue
+        self._programar_reubicar()
+        self._al_final()
+
     def _burbuja(self, rol: str, texto: str) -> None:
         colores = {
             "usuario": self._color_usuario,
@@ -317,15 +339,24 @@ class ChatView(tk.Frame):
         """Texto suelto sobre el fondo (herramientas, resultados, sistema)."""
         if not texto:
             return
+        tamano_linea = max(8, self._tamanio - 2)
         elemento = self._lienzo.create_text(
             16,
             10,
             text=texto,
             anchor="nw",
             fill=self._color_tenue,
-            font=(self._fuente, 8, "italic" if cursiva else "normal"),
+            font=(self._fuente, tamano_linea, "italic" if cursiva else "normal"),
             width=self._ancho_texto(),
         )
-        self._items.append({"rol": "sistema", "tipo": "texto", "texto": texto, "item": elemento})
+        self._items.append(
+            {
+                "rol": "sistema",
+                "tipo": "texto",
+                "texto": texto,
+                "item": elemento,
+                "cursiva": bool(cursiva),
+            }
+        )
         self._programar_reubicar()
         self._al_final()

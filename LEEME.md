@@ -33,21 +33,30 @@ carpeta a otra PC, ejecuta `instalar.bat` una vez en esa PC.
 ## 1.5 La oficina: un equipo de agentes
 
 Debajo de la cabecera hay una **pestaña de agentes** siempre visible: `🎯 Auto`, `🎓 MisterBot`,
-`🎯 ABET`, `📐 Cálculos`, `✍️ Redactor`, `📚 Tutor`, `🗂️ Proyectos`, `📊 Datos`,
+`🎯 Asesor`, `📐 Cálculos`, `✍️ Redactor`, `📚 Tutor`, `🗂️ Proyectos`, `📊 Datos`,
 `📄 Documentos`, `🌐 Web` y tus colaboradores. Pulsa una para fijarla (se guarda) o deja
 **Auto**: NexoOffice lee tu pedido y asigna al agente que mejor encaja. El agente activo se ve
 en la cabecera.
 
-**Crear colaboradores nuevos:** pulsa **«Oficina» → «＋ Nuevo colaborador»** y rellena nombre,
-emoji, descripción, palabras clave e instrucciones (su rol). Aparecerá como una pestaña más y
-la oficina se lo asignará cuando menciones sus palabras clave. Desde el mismo diálogo puedes
-**editar** o **eliminar** tus colaboradores (los de fábrica son fijos).
+La cabecera tiene un botón **«☰ Menú»** desplegable con Limpiar chat, Oficina, Memoria,
+Ajustes y los modos de voz (Voz, Manos libres, Intérprete, Reunión), para dejar la ventana
+despejada.
+
+**Nombres editables y colaboradores nuevos:** pulsa **«Oficina»** y selecciona un agente:
+- **Editar** cambia el **nombre** de cualquier asistente, también los de fábrica (por ejemplo,
+  puedes llamar «Profe ABET» al Asesor). El nombre nuevo aparece en la pestaña, la
+  cabecera y el mensaje de sistema.
+- **＋ Nuevo colaborador** crea uno tuyo con nombre, emoji, descripción, palabras clave e
+  instrucciones (su rol). Aparecerá como una pestaña más y la oficina se lo asignará cuando
+  menciones sus palabras clave.
+- **Eliminar** borra tus colaboradores personalizados (los de fábrica no se borran, se pueden
+  renombrar).
 
 | Agente | Para qué |
 |---|---|
 | 🧭 **Nexo** | Coordinador: agenda, correos, recuerdos y tareas generales |
 | 🎓 **MisterBot** | Asistente académico y docente (por defecto) |
-| 🎯 **Evaluador ABET** | Rúbricas, portafolios, Student Outcomes, acreditación |
+| 🎯 **Asesor** | Rúbricas, portafolios, Student Outcomes y acreditación ABET |
 | 📐 **Revisor de Cálculos** | Vigas, columnas, cargas, normativa, unidades |
 | ✍️ **Redactor Académico** | Informes, resúmenes, artículos, cartas |
 | 📚 **Tutor de Estudiantes** | Explicaciones paso a paso y ejercicios |
@@ -56,11 +65,11 @@ la oficina se lo asignará cuando menciones sus palabras clave. Desde el mismo d
 | 📄 **Asistente de Documentos** | Word, PowerPoint y PDF con formato |
 | 🌐 **Investigador Web** | Búsquedas, fuentes y citas |
 
-Todos comparten tus herramientas, tu memoria y tus claves; solo cambia el papel con el que te
-atienden.
+Todos comparten tus herramientas, tus claves y la **memoria compartida**; además cada uno
+tiene su **memoria propia** y recuerda sus preferencias y proyectos entre sesiones (ver 7.8).
 
-> Se guarda en `config.json` como `agente_oficina` (`auto` o el id del agente) y los
-> colaboradores en `colaboradores`.
+> Se guarda en `config.json` como `agente_oficina` (`auto` o el id del agente), los nombres
+> editados en `nombres_agentes` y los colaboradores en `colaboradores`.
 
 ---
 
@@ -238,23 +247,37 @@ Puedes desactivar las confirmaciones en *Ajustes*, pero no es recomendable.
 
 ---
 
-## 6. Búsqueda web: cómo funciona de verdad
+## 6. Búsqueda y navegación web
 
-Los buscadores (Google, Bing, DuckDuckGo) bloquean a los programas automáticos desde muchas
-redes y exigen JavaScript, así que Nexo usa una estrategia por capas:
+Nexo usa una estrategia por capas para buscar y leer Internet:
 
-1. Si configuras una clave de búsqueda, usa esa API.
-2. Si no, intenta DuckDuckGo y Bing.
-3. Como respaldo **siempre disponible**, busca en Wikipedia (español e inglés).
+1. Si configuras una clave de búsqueda (Tavily o Brave), usa esa API.
+2. Si no, usa **DuckDuckGo** mediante la librería `ddgs` (estable y gratuita), luego Bing
+   (con sus enlaces ya resueltos) y, como respaldo, Wikipedia en español e inglés.
+3. Para **leer una página** usa primero la descarga directa; si la página bloquea el acceso,
+   pide JavaScript o es un PDF, recurre al lector web externo **r.jina.ai**.
 
-Para búsqueda general de calidad (noticias, precios, sitios), consigue una clave gratuita:
+Herramientas disponibles para el asistente:
+
+- `investigar_web`: busca y **lee automáticamente** las mejores páginas; devuelve extractos y
+  URLs. Es la forma recomendada de pedirle «busca en Internet…».
+- `buscar_web`: solo resultados (título, enlace, resumen).
+- `leer_pagina`: texto limpio de una página o PDF por URL.
+- `enlaces_pagina`: lista de enlaces para seguir navegando.
+- En un turno hay un tope de consultas web (5) para que no se quede buscando sin responder.
+
+Ejemplos: «busca en Internet los mejores sensores de temperatura para laboratorio y dame tres
+opciones con enlaces» o «lee esta página y resume lo importante: https://…».
+
+Para búsqueda general de calidad (noticias, precios, sitios) conviene una clave gratuita:
 
 - **Tavily** — <https://tavily.com> · 1.000 búsquedas/mes gratis, pensada para asistentes
   de IA. Recomendada.
 - **Brave Search API** — <https://brave.com/search/api/> · plan gratis.
 
 Pega la clave en *Ajustes → Búsqueda web* y elige el motor. Sin clave, Nexo igual puede
-**leer una página concreta** si le das la URL, y resumirla.
+**leer una página concreta** si le das la URL, y resumirla. Cuando una página se lee con el
+lector externo `r.jina.ai`, el resultado lo indica; es un servicio de terceros.
 
 ---
 
@@ -454,29 +477,29 @@ resultados ABET, evaluación de proyectos con rúbricas, revisión de cálculos 
 (ACI, AISC, ASCE, AASHTO), redacción técnica, tutoría didáctica para estudiantes, cronogramas
 y presupuestos, y apoyo general de la labor docente (clases, material, informes, correos).
 
-**Roles que adopta solo, según lo que le pidas:** Evaluador ABET, Revisor de Cálculos,
+**Roles que adopta solo, según lo que le pidas:** Asesor (ABET), Revisor de Cálculos,
 Redactor Académico, Tutor de Estudiantes y Planificador de Proyectos.
 
 **Cómo se activa o se cambia:** en la **pestaña de agentes** de la ventana elige
 `🎓 MisterBot` (o deja `Auto`). Su personalidad vive en `perfiles\misterbot.md`, que puedes
-editar; y para crear un colaborador nuevo usa *Oficina → ＋ Nuevo colaborador*.
+editar; y para crear un colaborador nuevo usa *Oficina → ＋ Nuevo colaborador*. El **nombre**
+de cualquier agente se cambia con *Oficina → Editar*.
 
 **Cómo está hecho:** el entrenamiento vive en `perfiles\misterbot.md`, un archivo de texto que
 se añade al mensaje de sistema. Puedes editarlo para ajustar el tono, añadir tus normas o
-criterios, o crear **tu propio perfil**: copia el archivo, cámbiale el nombre y elige el nuevo
-perfil en Ajustes. No hay que tocar código.
+criterios. Para usar otro archivo de perfil base, cambia `perfil` en `config.json` (o crea un
+colaborador con sus propias instrucciones). No hay que tocar código.
 
 **Herramientas del perfil académico:** para que no se ponga a explorar el sistema, el perfil
-oculta PowerShell, abrir programas, capturas y exploración de carpetas (23 herramientas en
-lugar de 31). Además le pide entregar rúbricas y explicaciones **en el chat** y crear Word/Excel
+oculta PowerShell, abrir programas, capturas y exploración de carpetas (quedan 26 de 36
+herramientas). Además le pide entregar rúbricas y explicaciones **en el chat** y crear Word/Excel
 solo cuando lo pidas explícitamente. Si haces tu propio perfil, puedes ocultar herramientas con
 una línea al inicio:
 `<!-- ocultar: ejecutar_powershell, abrir_programa -->`.
 
-**Memoria:** sus notas ya viajan en el contexto; la sección de memoria se refiere a eso. Usa
-`recordar` para cursos, rúbricas y decisiones: «recordar: la rúbrica de Estructuras usa 4
-niveles». Para no gastar llamadas, el perfil le pide **no** consultar la memoria salvo que se
-lo pidas.
+**Memoria:** cada asistente tiene su propia memoria persistente (`memorias\<id>.md`) y comparte
+la memoria común (`memoria.md`). Se rellena sola con datos duraderos y también puedes pedir
+«recuerda que…». Detalles en la sección 7.8.
 
 > Robustez añadida: si el modelo insiste en repetir la misma herramienta, Nexo bloquea la
 > repetición y cierra el turno con una respuesta; si algún modelo filtra los marcadores de la
@@ -529,7 +552,7 @@ cerrado. Probado con un PDF real de 20 páginas: leyó 4 rangos y creó
 
 ---
 
-## 7.7 Apariencia: tema claro y fondo del chat
+## 7.7 Apariencia: tema claro, fondo y tipografía
 
 La interfaz tiene un **tema claro profesional** parecido a una app de mensajería:
 
@@ -537,12 +560,37 @@ La interfaz tiene un **tema claro profesional** parecido a una app de mensajerí
   con fondo beige claro tipo WhatsApp.
 - **Fondo personalizable**: en *Ajustes → Fondo del chat* pulsa **Elegir…** y selecciona una
   imagen (se recorta sola para cubrir la ventana). **Quitar** vuelve al fondo liso.
+- **Fuente y tamaño de letra**: en *Ajustes → Fuente del chat* elige entre Segoe UI, Calibri,
+  Arial, Verdana, Tahoma, Georgia, Trebuchet MS o Consolas; en *Tamaño de letra* elige de 9 a
+  20. Se aplica al instante al chat y a la caja de escritura, y se guarda en `fuente_chat` y
+  `tamano_fuente`.
+- **Menú desplegable**: la cabecera solo muestra el título, el agente activo y «☰ Menú»; dentro
+  están Limpiar chat, Oficina, Memoria, Ajustes y los modos de voz.
 - Todo lo demás (ajustes, botones, panel) usa colores claros y legibles.
 
 > La imagen de fondo se guarda dentro de tu configuración (`fondo_chat`); si la borras o
 > mueves el archivo, Nexo vuelve al fondo liso sin romperse.
 
-## 7.8 Modo Reunión (apuntes y acta automática)
+## 7.8 Memoria persistente por asistente
+
+Cada asistente recuerda lo suyo entre sesiones, sin que tengas que repetirlo:
+
+- **Memoria propia**: `memorias\<id>.md` (por ejemplo `memorias\abet.md`, `memorias\misterbot.md`).
+- **Memoria compartida**: `memoria.md`, visible para todos.
+- **Automática**: al terminar un turno, en segundo plano se extraen datos duraderos (nombre,
+  preferencias, proyectos, rutas, decisiones estables) y se guardan con la marca `auto`. No
+  guarda saludos ni preguntas. Puedes desactivarla en *Ajustes → Memoria automática*.
+- **Manual**: di «recuerda que…» y se usa la herramienta `recordar`; también puedes pedirle que
+  olvide una nota («olvida lo de…»).
+- **Ver y borrar**: *Menú → Memoria…* muestra las notas del asistente actual y las compartidas,
+  y permite borrar solo las del asistente actual.
+- **Privacidad**: las notas se guardan en tu PC (`memorias\` y `memoria.md`, ambos excluidos de
+  Git). La extracción automática usa tu proveedor de IA, como cualquier otra respuesta.
+
+Ejemplo: en `🎓 MisterBot` dices «recuerda que la rúbrica de Estructuras usa 4 niveles»; en
+`🎯 Asesor` dices «recuerda que el informe va en inglés». Cada uno conserva lo suyo.
+
+## 7.9 Modo Reunión (apuntes y acta automática)
 
 Para reuniones donde hablan varias personas, NexoOffice puede **tomar apuntes sin interrumpir**
 y al final entregarte un **acta en Word**.
@@ -613,7 +661,8 @@ recuperas proveedor, modelo y claves. Si no hubiera copia, vuelve a pegar la cla
 *Ajustes*: el resto de tu configuración se conserva.
 
 **Quiero empezar de cero.**
-Borra `memoria.md` (notas) y/o `config.json` (volverá a pedir la clave).
+Borra `memoria.md` (notas compartidas), la carpeta `memorias\` (notas de cada asistente) y/o
+`config.json` (volverá a pedir la clave).
 
 ---
 
@@ -628,7 +677,8 @@ NexoOffice\
 ├── instalar.bat           ← prepara el entorno en una PC nueva
 ├── run_nexo.py            ← lanzador
 ├── config.ejemplo.json    ← plantilla de configuración (tu config.json no se publica)
-├── memoria.md             ← notas permanentes del asistente (no se publica)
+├── memoria.md             ← notas compartidas (no se publica)
+├── memorias\              ← memoria propia de cada asistente (no se publica)
 ├── perfiles\              ← personalidades (misterbot.md, los tuyos)
 ├── requirements.txt
 ├── assets\                ← icono y fondo por defecto
@@ -658,7 +708,7 @@ NexoOffice\
 │   └── tools\
 │       ├── archivos.py    ← leer/escribir/mover/buscar/papelera
 │       ├── sistema.py     ← PowerShell, programas, capturas, info
-│       ├── web.py         ← buscar, leer páginas, descargar
+│       ├── web.py         ← buscar, investigar, leer páginas/enlaces y descargar
 │       ├── modo_voz.py    ← activar/detener el intérprete por diálogo
 │       ├── vision.py      ← leer imágenes (OCR) y describirlas
 │       └── office.py      ← Word, Excel, PowerPoint, PDF
@@ -667,17 +717,17 @@ NexoOffice\
 
 ## 10. Pruebas automáticas (si algo se rompe)
 
-Hay 183 pruebas automáticas en total:
+Hay 189 pruebas automáticas en total:
 
 ```powershell
 $py = "$env:LOCALAPPDATA\NexoApp\venv\Scripts\python.exe"
-& $py -m pruebas.test_integracion      # núcleo, herramientas y agente (28)
+& $py -m pruebas.test_integracion      # núcleo, herramientas, memoria y web (30)
 & $py -m pruebas.test_office           # Word, Excel, PowerPoint y PDF (13)
 & $py -m pruebas.test_voz --sin-audio  # voz, micrófonos, selector y umbral (16)
 & $py -m pruebas.test_voces            # catálogo de voces (incluye Puerto Rico) (6)
-& $py -m pruebas.test_gui              # ventana, chat, ajustes y modos (13)
+& $py -m pruebas.test_gui              # ventana, menú, fuente, ajustes y modos (15)
 & $py -m pruebas.test_ocr              # OCR de imágenes y PDFs escaneados (6)
-& $py -m pruebas.test_oficina          # agentes, pestaña y colaboradores (10)
+& $py -m pruebas.test_oficina          # agentes, nombres, pestaña y colaboradores (12)
 & $py -m pruebas.test_reunion          # modo reunión y acta en Word (5)
 & $py -m pruebas.test_openrouter       # catálogo OpenRouter y claves por proveedor (11)
 & $py -m pruebas.test_conversacion     # bucle continuo, reintentos y voz por turno (12)
@@ -700,6 +750,15 @@ El 10/12/2026 se probó de punta a punta con una clave real de DeepSeek:
   respondió en 2,9 s indicando la ruta.
 - El documento quedó como ejemplo en `ejemplos\Prueba_Nexo.docx`.
 - Coste de ese turno: ~10.800 tokens ≈ 0,003 USD con `deepseek-chat`.
+
+El 15/12/2026 se verificó con el modelo real de OpenRouter:
+
+- **Búsqueda web**: «busca en internet los mejores sensores de temperatura…» → usó
+  `investigar_web` y `leer_pagina`, respondió con tres opciones y URLs en ~34 s (5 consultas
+  web). La búsqueda gratuita pasó a usar `ddgs` (DuckDuckGo) con Bing/Wikipedia de respaldo.
+- **Memoria automática**: «recuerda que prefiero los informes en español…» guardó notas en
+  `memorias\nexo.md` (manuales y automáticas) sin tocar la memoria de otros agentes.
+- **Modo reunión**: acta de 25 párrafos con el modelo real en ~2 s (ver 7.9).
 
 ## 12. Ideas para ampliarlo
 

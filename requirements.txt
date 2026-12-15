@@ -1,4 +1,4 @@
-# Dependencias del asistente Nexo
+﻿# Dependencias del asistente Nexo
 # El instalador las coloca en %LOCALAPPDATA%\NexoApp\venv
 
 openai>=1.40,<2
@@ -20,3 +20,4 @@ langdetect>=1.0.9
 pypdf>=4.0
 pymupdf>=1.24
 winsdk>=1.0.0b10
+ddgs>=9.0

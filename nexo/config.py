@@ -29,9 +29,14 @@ VALORES_POR_DEFECTO: dict[str, Any] = {
     # Oficina de agentes
     "agente_oficina": "auto",
     "colaboradores": [],
+    "nombres_agentes": {},
+    # Memoria persistente
+    "memoria_automatica": True,
     # Visión / interfaz
     "modelo_vision": "",
     "fondo_chat": "",
+    "fuente_chat": "Segoe UI",
+    "tamano_fuente": 11,
     # Voz
     "voz_activa": True,
     "voz_leer_respuestas": True,

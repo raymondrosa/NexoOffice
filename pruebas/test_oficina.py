@@ -1,4 +1,4 @@
-﻿"""Pruebas de NexoOffice: oficina de agentes y enrutado.
+"""Pruebas de NexoOffice: oficina de agentes y enrutado.
 
 Ejecutar:  python -m pruebas.test_oficina
 """
@@ -129,7 +129,7 @@ def _sistema():
     assert avisos and avisos[0]["id"] == "abet", avisos
     sistema = falso.mensajes[0]["content"]
     assert "OFICINA DE AGENTES" in sistema, sistema[:400]
-    assert "Evaluador ABET" in sistema, sistema[:600]
+    assert "Asesor" in sistema and "Evaluador ABET" not in sistema, sistema[:600]
     return avisos[0]["nombre"]
 
 
@@ -155,8 +155,8 @@ def _ventana():
     try:
         assert "NexoOffice" in app.title(), app.title()
         assert hasattr(app, "lbl_agente"), "falta la etiqueta del agente"
-        app._mostrar_agente({"id": "abet", "nombre": "Evaluador ABET", "emoji": "🎯"})
-        assert "Evaluador ABET" in app.lbl_agente.cget("text"), app.lbl_agente.cget("text")
+        app._mostrar_agente({"id": "abet", "nombre": "Asesor", "emoji": "🎯"})
+        assert "Asesor" in app.lbl_agente.cget("text"), app.lbl_agente.cget("text")
         from nexo.gui import DialogoOficina
 
         dialogo = DialogoOficina(app)
@@ -223,7 +223,7 @@ def _pestana():
         assert len(app._chips_agentes) >= 10, len(app._chips_agentes)
         app._elegir_agente("abet")
         assert app.config_obj.get("agente_oficina") == "abet"
-        assert "Evaluador ABET" in app.lbl_agente.cget("text")
+        assert "Asesor" in app.lbl_agente.cget("text")
         app._elegir_agente("auto")
         assert app.config_obj.get("agente_oficina") == "auto"
         return f"{len(app._chips_agentes)} chips"
@@ -262,6 +262,51 @@ def _crear_gui():
         assert oficina_falsa.recargado, "no recargó el diálogo de oficina"
         assert len(app._chips_agentes) == antes + 1, (antes, len(app._chips_agentes))
         return datos[0]["id"]
+    finally:
+        app._cerrar()
+
+
+@prueba("Renombrar un agente de fábrica cambia su nombre en todo")
+def _renombrar():
+    cfg = _config("auto")
+    cfg.nombres_agentes = {"abet": "Profe ABET"}
+    assert oficina.obtener("abet", cfg).nombre == "Profe ABET"
+    assert oficina.detectar("Necesito una rúbrica ABET", "misterbot", cfg).nombre == "Profe ABET"
+    agente = Agente(cfg, emit=lambda *a: None)
+    agente.agente_actual = oficina.obtener("abet", cfg)
+    sistema = agente.sistema()
+    assert "Profe ABET" in sistema
+    assert "Ahora actúas como «Profe ABET»" in sistema
+    return "nombre propio en el sistema"
+
+
+@prueba("La ventana permite renombrar cualquier asistente")
+def _renombrar_gui():
+    from nexo.gui import DialogoNombreAgente, VentanaNexo
+
+    class OficinaFalsa:
+        def __init__(self):
+            self.recargado = False
+
+        def _recargar(self):
+            self.recargado = True
+
+    app = VentanaNexo(config=_config("auto"))
+    app.withdraw()
+    try:
+        agente = oficina.obtener("datos", app.config_obj)
+        oficina_falsa = OficinaFalsa()
+        dialogo = DialogoNombreAgente(app, oficina_falsa, agente)
+        dialogo.update_idletasks()
+        dialogo.var_nombre.set("Analista Pro")
+        dialogo._guardar()
+        assert app.config_obj.get("nombres_agentes", {}).get("datos") == "Analista Pro"
+        assert oficina.obtener("datos", app.config_obj).nombre == "Analista Pro"
+        assert oficina_falsa.recargado, "no recargó el diálogo de oficina"
+        assert any("Analista Pro" in chip.cget("text") for chip in app._chips_agentes)
+        app._elegir_agente("datos")
+        assert "Analista Pro" in app.lbl_agente.cget("text")
+        return "renombrado en pestaña y cabecera"
     finally:
         app._cerrar()
 

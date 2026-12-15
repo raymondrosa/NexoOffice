@@ -6,6 +6,7 @@ import datetime
 import json
 import logging
 import platform
+import threading
 from pathlib import Path
 from typing import Any, Callable
 
@@ -37,10 +38,13 @@ Carpeta de trabajo: {carpeta}.
 CÓMO TRABAJAS
 - Tienes herramientas reales: puedes leer y escribir archivos, crear documentos de Word, hojas de Excel y presentaciones de PowerPoint, buscar y leer páginas web, descargar archivos, abrir programas y ejecutar comandos de PowerShell.
 - Cuando el usuario pida algo que implique datos reales (archivos, web, documentos), USA las herramientas en vez de imaginar. Varias llamadas seguidas están bien.
+- Para información actual o cuando pidan buscar/navegar en Internet: usa `investigar_web` (busca y lee las mejores páginas en una sola llamada) o `buscar_web` y luego `leer_pagina`/`enlaces_pagina`. No respondas de memoria si puedes verificarlo; indica las URLs que consultaste.
+- No te pases investigando: con UNA llamada a `investigar_web` (dos páginas) o como máximo dos búsquedas ya tienes suficiente. Si algo no aparece, dilo; no encadenes más de 4 llamadas web en un turno.
 - Si una herramienta devuelve un ERROR, explica el problema en lenguaje sencillo y propón una alternativa.
 - Antes de acciones destructivas (borrar, sobrescribir, mover) o de comandos de sistema, el usuario verá una confirmación; tú solo procede con seguridad.
 - Al terminar, informa el resultado concreto: ruta del archivo creado, nombre de la hoja, etc. Nada de "he creado un archivo" sin decir dónde.
 - No explores carpetas, archivos ni el sistema por iniciativa propia: usa herramientas solo cuando el pedido lo requiera de verdad; si te falta un dato, pregúntalo.
+- Tienes MEMORIA PERSISTENTE (abajo, en «MEMORIA PERSISTENTE»): son notas reales guardadas entre sesiones. Cuando el usuario diga «recuerda que…» o te dé una preferencia importante, llama a la herramienta `recordar`; no inventes notas que no aparezcan ahí.
 - Crea archivos (Word, Excel, PowerPoint) solo si te lo piden explícitamente; si basta con responder o mostrar una tabla, responde en el chat.
 - Si el pedido ya indica la ruta y el nombre del archivo a crear, créalo directamente con lo que sepas o hayas leído; no pidas confirmaciones extra de extensión, formato o idioma (usa español por defecto).
 - Para documentos largos (guías, informes, rúbricas extensas): crea primero el archivo con el título y la introducción, y luego añade el resto con la herramienta de edición en llamadas pequeñas (máximo ~15 líneas cada una). Nunca escribas un documento entero en una sola llamada: se corta y falla.
@@ -75,7 +79,7 @@ ESTILO
 - Si no sabes algo y no puedes verificarlo con herramientas, dilo claramente.
 - El perfil activo manda sobre el estilo general cuando haya conflicto.
 
-MEMORIA DEL USUARIO
+MEMORIA PERSISTENTE
 {memoria}
 """
 
@@ -92,14 +96,30 @@ class Agente:
       - ("fin", None)                    -> terminó el turno
     """
 
-    def __init__(self, config, emit: Callable[[str, Any], None] | None = None):
+    def __init__(
+        self,
+        config,
+        emit: Callable[[str, Any], None] | None = None,
+        memoria_auto: bool = False,
+    ):
         self.config = config
         self.emit = emit or (lambda tipo, datos=None: None)
         self.mensajes: list[dict] = []
         self.llm = ClienteLLM(config)
         self._tokens = 0
+        # La extracción automática de memoria se activa en la app real; los
+        # tests y usos embebidos pueden dejarla apagada.
+        self.memoria_auto = bool(memoria_auto)
+        self._hilo_memoria: threading.Thread | None = None
         cargar_todas()
         self._registrar_memoria()
+        try:
+            self.agente_actual = self._resolver_agente_oficina("")
+            from . import memoria as memoria_mod
+
+            memoria_mod.configurar_agente(self.agente_actual.id)
+        except Exception:  # noqa: BLE001
+            log.debug("No se pudo fijar el agente inicial", exc_info=True)
 
     # ------------------------------------------------------------------
     def _registrar_memoria(self) -> None:
@@ -146,6 +166,18 @@ class Agente:
         except Exception:  # noqa: BLE001
             log.exception("No se pudo cargar la oficina de agentes")
             texto_oficina = "(sin oficina de agentes)"
+            agente = None
+        try:
+            from . import memoria as memoria_mod
+
+            memoria_texto = memoria_mod.leer_para(
+                getattr(agente, "id", "nexo"),
+                limite_agente=3000,
+                limite_compartida=2000,
+            )
+        except Exception:  # noqa: BLE001
+            log.debug("No se pudo leer la memoria", exc_info=True)
+            memoria_texto = leer_memoria()
         return PLANTILLA_SISTEMA.format(
             nombre=self.config.nombre_asistente or "Nexo",
             usuario=usuario,
@@ -153,7 +185,7 @@ class Agente:
             carpeta=str(carpeta),
             perfil=perfil or "(sin perfil especial: eres un asistente general)",
             oficina=texto_oficina,
-            memoria=(leer_memoria() or "(todavía no hay notas guardadas)"),
+            memoria=(memoria_texto or "(todavía no hay notas guardadas)"),
         )
 
     def _historial(self) -> list[dict]:
@@ -186,6 +218,9 @@ class Agente:
         try:
             agente = self._resolver_agente_oficina(texto_usuario)
             self.agente_actual = agente
+            from . import memoria as memoria_mod
+
+            memoria_mod.configurar_agente(agente.id)
             self.emit(
                 "agente",
                 {"id": agente.id, "nombre": agente.nombre, "emoji": agente.emoji},
@@ -201,6 +236,7 @@ class Agente:
         # Cuántas veces se ha leído cada archivo en este turno (evita bucles de lectura).
         self._lecturas_turno: dict[str, int] = {}
         self._total_lecturas = 0
+        self._web_turno = 0
         # La memoria ya va inyectada en el sistema: no se ofrece la herramienta
         # de consultarla (evita llamadas redundantes y bucles). Cada perfil puede
         # ocultar además las herramientas que no le corresponden.
@@ -310,6 +346,7 @@ class Agente:
                 contenido = contenido or "(sin respuesta)"
                 self.emit("texto", contenido)
                 self.emit("fin", None)
+                self._cerrar_turno(texto_usuario, contenido)
                 return contenido
 
             parcial = sanear_contenido(respuesta["contenido"])
@@ -354,6 +391,7 @@ class Agente:
                 self.mensajes.append({"role": "assistant", "content": contenido})
                 self.emit("texto", contenido)
                 self.emit("fin", None)
+                self._cerrar_turno(texto_usuario, contenido)
                 return contenido
 
         aviso = (
@@ -363,7 +401,45 @@ class Agente:
         self.mensajes.append({"role": "assistant", "content": aviso})
         self.emit("texto", aviso)
         self.emit("fin", None)
+        self._cerrar_turno(texto_usuario, aviso)
         return aviso
+
+    def _cerrar_turno(self, texto_usuario: str, respuesta: str) -> None:
+        """Lanza la extracción de memoria en segundo plano (no bloquea la UI)."""
+        if not getattr(self, "memoria_auto", False):
+            return
+        try:
+            if not bool(self.config.get("memoria_automatica", True)):
+                return
+        except Exception:  # noqa: BLE001
+            return
+        if len(str(texto_usuario or "").strip()) < 8:
+            return
+        agente = getattr(self, "agente_actual", None)
+        agente_id = getattr(agente, "id", "nexo")
+        usuario = str(texto_usuario or "")
+        respuesta = str(respuesta or "")
+
+        def trabajar() -> None:
+            try:
+                from . import memoria as memoria_mod
+
+                hechos = memoria_mod.extraer_hechos(usuario, respuesta, self.config)
+                if hechos:
+                    guardados = memoria_mod.guardar_hechos(hechos, agente_id)
+                    if guardados:
+                        log.info(
+                            "Memoria automática: %d hecho(s) para %s", guardados, agente_id
+                        )
+            except Exception:  # noqa: BLE001
+                log.debug("Falló la memoria automática", exc_info=True)
+
+        try:
+            hilo = threading.Thread(target=trabajar, name="nexo-memoria", daemon=True)
+            self._hilo_memoria = hilo
+            hilo.start()
+        except Exception:  # noqa: BLE001
+            log.debug("No se pudo lanzar la memoria automática", exc_info=True)
 
     # ------------------------------------------------------------------
     def _ejecutar_llamada(self, llamada: dict) -> None:
@@ -398,6 +474,23 @@ class Agente:
                 "resumen": _resumen_legible(argumentos),
             },
         )
+
+        # Tope de consultas web: evita que el modelo se pase el turno buscando.
+        if nombre in _HERRAMIENTAS_WEB:
+            self._web_turno = getattr(self, "_web_turno", 0) + 1
+            if self._web_turno > 5:
+                self._repetidas = getattr(self, "_repetidas", 0) + 1
+                observacion = (
+                    "AVISO: ya consultaste suficiente Internet en este turno. NO hagas más "
+                    "búsquedas ni lecturas web: responde ahora con lo que ya tienes y cita "
+                    "las URLs consultadas."
+                )
+                log.info("Tope de consultas web alcanzado (%d)", self._web_turno)
+                self.emit("resultado", {"nombre": nombre, "resumen": "tope de consultas web"})
+                self.mensajes.append(
+                    {"role": "tool", "tool_call_id": llamada["id"], "content": observacion}
+                )
+                return
 
         # Tope de lecturas: el modelo pequeño tiende a leer página por página y
         # agota el turno. Con suficiente contenido se le pide que actúe.
@@ -510,6 +603,13 @@ _HERRAMIENTAS_ARCHIVO = (
     "ppt_crear",
     "escribir_archivo",
     "pdf_convertir",
+)
+
+_HERRAMIENTAS_WEB = (
+    "buscar_web",
+    "leer_pagina",
+    "investigar_web",
+    "enlaces_pagina",
 )
 
 
