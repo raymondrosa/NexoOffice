@@ -1,4 +1,4 @@
-{
+﻿{
   "nombre_asistente": "Nexo",
   "nombre_usuario": "",
   "perfil": "misterbot",
@@ -24,6 +24,7 @@
   "mic_nombre": "",
   "idioma_voz": "auto",
   "avisos_sonoros": true,
+  "reunion_fuente": "microfono",
   "voz_velocidad": 175,
   "voz_volumen": 1.0,
   "stt_habilitado": true,

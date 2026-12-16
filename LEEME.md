@@ -597,19 +597,39 @@ y al final entregarte un **acta en Word**.
 
 **Cómo activarlo**
 
-- Pulsa el botón **«Reunión»** de la cabecera, o
+- Pulsa **Menú → «Reunión»** (te pregunta qué escuchar), o
 - pídeselo hablando o escribiendo: «Nexo, toma apuntes de la reunión» / «hazme un acta de la
   reunión» / «registro de la reunión». La oficina usará la herramienta `iniciar_reunion`
   (distinta del intérprete, que es solo para traducir).
 - Si quieres el acta en una ruta concreta: «…y guárdala en `C:\MisDocumentos\Acta_Reunion.docx`».
 
+**Fuentes de audio: micrófono y/o audio del sistema**
+
+![Fuente de audio de la reunión](docs/captura-reunion.png)
+
+- En *Ajustes → Reunión: escuchar* elige **Micrófono**, **Audio del sistema** o
+  **Micrófono + audio del sistema**. Al pulsar *Menú → Reunión* puedes cambiarlo en cada
+  reunión.
+- **Audio del sistema**: captura lo que suena por los altavoces/auriculares predeterminados de
+  Windows (videollamadas, videos, presentaciones). Úsalo si tu micrófono está silenciado en la
+  conferencia o si quieres incluir a quienes hablan desde otro sitio.
+- **Micrófono + audio del sistema**: captura las voces de la sala y las de la videollamada; si
+  una misma frase llega por las dos fuentes, se guarda una sola vez.
+- **Audio del sistema** se captura localmente con WASAPI loopback y **no se guarda**: solo se
+  transcribe. Se escucha la salida predeterminada de Windows; si tienes varias salidas (por
+  ejemplo, auriculares y altavoces), cambia la predeterminada en Windows.
+- En modo **solo audio del sistema** la frase «terminar reunión» no se oye (esa orden solo se
+  reconoce por el micrófono): pulsa **Detener** para terminar.
+- Si la opción de audio del sistema aparece deshabilitada, ejecuta `instalar.bat` (instala
+  `pyaudiowpatch`) y revisa que Windows tenga una salida de audio activa.
+
 **Durante la reunión**
 
-- Escucha en **español e inglés a la vez**; cada intervención se guarda con su hora
-  (`[10:05] (ES) …`) y aparece en el chat.
+- Escucha en **español e inglés a la vez**; cada intervención se guarda con su hora y su
+  origen (`[10:05] (ES · Sistema) …` o `[10:05] (ES · Micrófono) …`) y aparece en el chat.
 - **No responde en voz alta** ni interrumpe. Puedes hablar varios participantes por turnos.
-- **Para terminar**: di «terminar reunión», «fin de la reunión», «detener reunión» o pulsa
-  **Detener**.
+- **Para terminar**: di «terminar reunión», «fin de la reunión», «detener reunión» (si escucha
+  el micrófono) o pulsa **Detener**.
 
 **Al terminar**
 
@@ -620,11 +640,12 @@ y al final entregarte un **acta en Word**.
 
 **Límites honestos**
 
-- No distingue quién habla (sin diarización): las líneas son de «los presentes»; el acta solo
-  nombra a quien se mencione por nombre.
+- No distingue quién habla (sin diarización): las líneas son de «los presentes»; cuando hay
+  dos fuentes, se marcan como «Micrófono» o «Sistema», pero no quién habla dentro de cada una.
+  El acta solo nombra a quien se mencione por nombre.
 - El reconocimiento puede confundir alguna palabra; el acta se basa en la transcripción y el
   modelo no debe inventar acuerdos.
-- No es grabación de audio ni video: solo texto transcrito.
+- No es grabación de audio ni video: solo texto transcrito; el audio no se guarda.
 - Si no se capta ninguna voz, te lo avisa y no crea un acta vacía.
 
 ---
@@ -657,6 +678,13 @@ Recarga en la web del proveedor. DeepSeek cobra por uso; con 2 USD sobra para em
 Revisa que el micrófono funcione en Windows (Configuración → Sonido → Entrada), que *Voz*
 esté en “sí” y que el testigo no esté en silencio. El reconocimiento necesita Internet.
 Prueba en *Ajustes → Probar voz* para confirmar el altavoz.
+
+**En una videollamada no toma apuntes si tengo el micrófono silenciado.**
+En *Ajustes → Reunión: escuchar* elige **Audio del sistema** o **Micrófono + audio del
+sistema**, o al pulsar *Menú → Reunión* elige una de esas opciones. Se escucha la salida
+predeterminada de Windows (los altavoces/auriculares por donde oyes la llamada). Si la opción
+no está disponible, ejecuta `instalar.bat` (instala `pyaudiowpatch`) y comprueba que Windows
+tenga una salida de audio activa. En modo solo sistema, termina pulsando **Detener**.
 
 **La búsqueda devuelve solo Wikipedia.**
 Es lo esperado sin clave de búsqueda. Ver sección 6.
@@ -707,6 +735,7 @@ NexoOffice\
 │   ├── modos.py           ← peticiones de modo hechas por el asistente
 │   ├── oficina.py         ← NexoOffice: agentes, colaboradores y enrutado
 │   ├── reunion.py         ← modo reunión: apuntes de varios hablantes
+│   ├── audio_sistema.py   ← audio del sistema (WASAPI loopback) para reuniones
 │   ├── perfiles.py        ← carga de personalidades desde perfiles\
 │   ├── config.py          ← ajustes (con copias de seguridad automáticas)
 │   ├── memoria.py         ← memoria permanente
@@ -728,7 +757,7 @@ NexoOffice\
 
 ## 10. Pruebas automáticas (si algo se rompe)
 
-Hay 189 pruebas automáticas en total:
+Hay 194 pruebas automáticas en total:
 
 ```powershell
 $py = "$env:LOCALAPPDATA\NexoApp\venv\Scripts\python.exe"
@@ -739,7 +768,7 @@ $py = "$env:LOCALAPPDATA\NexoApp\venv\Scripts\python.exe"
 & $py -m pruebas.test_gui              # ventana, menú, fuente, ajustes y modos (15)
 & $py -m pruebas.test_ocr              # OCR de imágenes y PDFs escaneados (6)
 & $py -m pruebas.test_oficina          # agentes, nombres, pestaña y colaboradores (12)
-& $py -m pruebas.test_reunion          # modo reunión y acta en Word (5)
+& $py -m pruebas.test_reunion          # reunión: micrófono, audio del sistema y acta (10)
 & $py -m pruebas.test_openrouter       # catálogo OpenRouter y claves por proveedor (11)
 & $py -m pruebas.test_conversacion     # bucle continuo, reintentos y voz por turno (12)
 & $py -m pruebas.test_interprete       # dirección, voz por idioma, números y eco (26)
@@ -770,6 +799,15 @@ El 15/12/2026 se verificó con el modelo real de OpenRouter:
 - **Memoria automática**: «recuerda que prefiero los informes en español…» guardó notas en
   `memorias\nexo.md` (manuales y automáticas) sin tocar la memoria de otros agentes.
 - **Modo reunión**: acta de 25 párrafos con el modelo real en ~2 s (ver 7.9).
+
+El 16/12/2026 se verificó la captura del **audio del sistema** para reuniones:
+
+- Se reprodujo una voz por los altavoces/auriculares y se capturó con WASAPI loopback
+  (`pyaudiowpatch`): 44,1 kHz estéreo convertido a 16 kHz mono; el texto se transcribió en
+  español (con pequeños errores propios del reconocimiento, como es normal).
+- El modo reunión se probó con **dos fuentes** (micrófono + sistema): guarda las
+  intervenciones de ambas, las etiqueta y evita frases duplicadas; también funciona solo con
+  audio del sistema (sin micrófono).
 
 ## 12. Ideas para ampliarlo
 

@@ -739,6 +739,30 @@ class MotorVoz:
             log.warning("escuchar_idiomas() falló: %s", exc)
             return idioma_por_defecto, ""
 
+    def reconocer_audio(
+        self, audio: bytes, frecuencia: int = 16000, idiomas: Optional[list[str]] = None
+    ) -> tuple[str, str]:
+        """Transcribe un audio ya grabado (por ejemplo, del sistema).
+
+        No usa el micrófono: sirve para el audio del sistema (WASAPI loopback),
+        que entrega bloques PCM. Devuelve ``(idioma, texto)``; nunca lanza.
+        """
+        try:
+            if not audio or not self._stt_activado() or _sr is None:
+                return "", ""
+            lista = [
+                codigo_reconocimiento(idioma) for idioma in (idiomas or ["es-ES"]) if idioma
+            ]
+            lista = list(dict.fromkeys(lista))[:3] or ["es-ES"]
+            frecuencia = int(frecuencia or 16000)
+            if len(lista) == 1:
+                texto = self._reconocer_wav(audio, frecuencia, lista[0])
+                return lista[0], texto
+            return self._reconocer_varios(audio, frecuencia, lista)
+        except Exception as exc:  # noqa: BLE001 - contrato: nunca lanzar
+            log.warning("reconocer_audio() falló: %s", exc)
+            return "", ""
+
     def stt_disponible(self) -> bool:
         """``True`` si hay librerías y micrófono para reconocer voz."""
         if self._cerrado:

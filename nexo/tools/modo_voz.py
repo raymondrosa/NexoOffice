@@ -56,8 +56,9 @@ def interpretar_conversacion(idioma_a: str = "es", idioma_b: str = "en") -> str:
     descripcion=(
         "Empieza a tomar apuntes de una reunión: escucha a todos los presentes (español e "
         "inglés) sin responder y al terminar crea un acta en Word. Úsala si piden «toma "
-        "apuntes de la reunión», «haz un acta» o «registro de la reunión». NO uses "
-        "interpretar_conversacion para esto."
+        "apuntes de la reunión», «haz un acta» o «registro de la reunión». En videollamadas "
+        "puede escuchar el audio del sistema (lo que suena en la PC) aunque el micrófono "
+        "esté silenciado. NO uses interpretar_conversacion para esto."
     ),
     parametros=params(
         {
@@ -67,16 +68,32 @@ def interpretar_conversacion(idioma_a: str = "es", idioma_b: str = "en") -> str:
                     "Ruta opcional para guardar el acta (ej. C:\\MisDocumentos\\Acta_Reunion.docx). "
                     "Vacío = se guarda en la carpeta de trabajo."
                 ),
-            }
+            },
+            "fuente": {
+                "type": "string",
+                "enum": ["microfono", "sistema", "ambos"],
+                "description": (
+                    "Qué escuchar: 'microfono' (por defecto), 'sistema' (audio de la PC: "
+                    "videollamadas, videos) o 'ambos'. Usa 'sistema' o 'ambos' si la reunión "
+                    "es virtual o el usuario dice que su micrófono estará silenciado."
+                ),
+            },
         }
     ),
 )
-def iniciar_reunion(ruta: str = "") -> str:
-    modos.solicitar_modo("reunion", ruta=str(ruta or "").strip())
+def iniciar_reunion(ruta: str = "", fuente: str = "") -> str:
+    elegida = str(fuente or "").strip().lower()
+    if elegida not in ("microfono", "sistema", "ambos"):
+        elegida = ""
+    modos.solicitar_modo("reunion", ruta=str(ruta or "").strip(), fuente=elegida)
+    extra = {
+        "sistema": " Escucharé el audio del sistema (lo que suena en la PC).",
+        "ambos": " Escucharé el micrófono y el audio del sistema a la vez.",
+    }.get(elegida, "")
     return (
         "Modo reunión solicitado. Se activará al terminar este turno: escucharé a todos los "
-        "presentes sin interrumpir y al final crearé el acta en Word. Para terminar, di "
-        "«terminar reunión» o pulsa Detener. Dilo así al usuario en una frase."
+        "presentes sin interrumpir y al final crearé el acta en Word." + extra + " Para "
+        "terminar, di «terminar reunión» o pulsa Detener. Dilo así al usuario en una frase."
     )
 
 

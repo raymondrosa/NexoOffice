@@ -15,6 +15,10 @@ Hecho para quien quiera su propio asistente potente en su PC, con **su propia cl
 
 ![Menú de NexoOffice](docs/captura-menu.png)
 
+**Modo Reunión** — elige micrófono, audio del sistema o ambos:
+
+![Fuente de audio de la reunión](docs/captura-reunion.png)
+
 > Manual completo en español: [LEEME.md](LEEME.md).
 
 ## Lo que puede hacer
@@ -29,7 +33,9 @@ Hecho para quien quiera su propio asistente potente en su PC, con **su propia cl
   de PDFs (por páginas) y OCR de PDFs escaneados e imágenes, con corrección de páginas giradas.
 - **Voz**: dictado (español/inglés), lectura en voz alta con voces neuronales (incluye voces
   de Puerto Rico), **manos libres** con conversación continua, **intérprete** es↔en en vivo y
-  **modo Reunión**: toma apuntes de varios hablantes y genera un **acta en Word**.
+  **modo Reunión**: toma apuntes de varios hablantes y genera un **acta en Word**. Puede
+  escuchar el **micrófono**, el **audio del sistema** (videollamadas, videos) o ambos a la
+  vez, aunque tu micrófono esté silenciado; se evitan frases duplicadas.
 - **Navegación web real**: búsqueda con DuckDuckGo (`ddgs`), Bing y Wikipedia; lectura de
   páginas y PDFs con respaldo para páginas con JavaScript; herramientas `investigar_web` y
   `enlaces_pagina` para buscar, leer y seguir enlaces citando las fuentes.
@@ -37,7 +43,7 @@ Hecho para quien quiera su propio asistente potente en su PC, con **su propia cl
 - **Interfaz clara** tipo mensajería, con **menú desplegable**, fondo de chat y **fuente/tamaño
   de letra ajustables**.
 - **Confirmación** antes de acciones peligrosas (configurable).
-- **Pruebas automáticas** (189) para el núcleo, herramientas, memoria, web, voz, GUI y agentes.
+- **Pruebas automáticas** (194) para el núcleo, herramientas, memoria, web, voz, GUI y agentes.
 
 ## Requisitos
 
@@ -102,11 +108,12 @@ especialista; aparecerá como una pestaña más.
 
 ### Modos de voz
 
-- **Voz** (botón): dictado con `Hablar`; las respuestas se pueden leer en voz alta.
+- **Voz**: dictado con `Hablar`; las respuestas se pueden leer en voz alta.
 - **Manos libres**: conversación continua; di «adiós» o pulsa **Detener** para salir.
 - **Intérprete**: traducción en vivo español ↔ inglés.
-- **Reunión**: escucha sin interrumpir, guarda cada intervención con su hora y al terminar
-  redacta el acta. Termina diciendo «terminar reunión» o con **Detener**. No distingue quién
+- **Reunión**: escucha sin interrumpir (micrófono, audio del sistema o ambos), guarda cada
+  intervención con su hora y al terminar redacta el acta. Termina diciendo «terminar reunión»
+  o con **Detener**; si escuchas solo el audio del sistema, usa **Detener**. No distingue quién
   habla; el acta solo nombra a quien se mencione.
 
 Los micrófonos Bluetooth se pueden elegir en **Ajustes → Micrófono**.
@@ -123,6 +130,9 @@ Los micrófonos Bluetooth se pueden elegir en **Ajustes → Micrófono**.
 - La **memoria** se guarda en tu PC (`memoria.md`, `memorias/`), excluida de Git. Si una
   página no se puede leer directamente, se usa el lector web externo `r.jina.ai` (servicio de
   terceros); el resultado lo indica.
+- En el **modo Reunión**, el audio del sistema se captura localmente (WASAPI loopback) solo
+  para transcribirlo: no se guarda ni se envía como audio; el texto se transcribe con el
+  servicio de reconocimiento y la transcripción se envía al proveedor de IA para el acta.
 - Las acciones sensibles (escribir/borrar archivos, PowerShell, abrir programas) piden
   **confirmación** si dejas *Confirmar acciones* activado. Revisa lo que apruebas.
 - El asistente puede ejecutar comandos en tu PC: úsalo con criterio y no le des tareas
@@ -173,7 +183,7 @@ $py = "$env:LOCALAPPDATA\NexoApp\venv\Scripts\python.exe"
 & $py -m pruebas.test_voz --sin-audio
 & $py -m pruebas.test_gui
 & $py -m pruebas.test_reunion
-# ...lista completa y total (189) en LEEME.md, sección 10
+# ...lista completa y total (194) en LEEME.md, sección 10
 ```
 
 Las pruebas usan configuración temporal y claves ficticias: no tocan tu `config.json`.
@@ -192,6 +202,11 @@ Las pruebas usan configuración temporal y claves ficticias: no tocan tu `config
   queda en `logs/nexo.log`. Si faltan dependencias, ejecuta `instalar.bat`.
 - **La clave API no es válida**: cópiala completa y verifica que corresponda al proveedor
   elegido. Con DeepSeek/OpenRouter necesitas saldo o un modelo gratuito.
+- **En una videollamada no toma apuntes con el micrófono silenciado**: en *Ajustes → Reunión:
+  escuchar* elige **Audio del sistema** o **Micrófono + audio del sistema**, o al pulsar
+  **Menú → Reunión** elige una de esas opciones. Se escucha la salida predeterminada de
+  Windows (altavoces/auriculares); no se guarda audio. Si no aparece la opción, ejecuta
+  `instalar.bat` (instala `pyaudiowpatch`).
 
 ## Contribuir y reportar problemas
 

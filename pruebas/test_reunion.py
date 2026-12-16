@@ -1,4 +1,4 @@
-﻿"""Pruebas del modo Reunión: apuntes de varios hablantes y acta en Word.
+"""Pruebas del modo Reunión: apuntes de varios hablantes y acta en Word.
 
 Ejecutar:  python -m pruebas.test_reunion
 """
@@ -51,10 +51,11 @@ cargar_todas()
 class MotorReunion:
     """Micrófono falso: devuelve frases preparadas y nunca habla."""
 
-    def __init__(self, textos=()):
+    def __init__(self, textos=(), retraso=0.01):
         self.textos = list(textos)
         self.hablados: list[str] = []
         self.detenciones = 0
+        self.retraso = float(retraso)
 
     @property
     def disponible(self) -> bool:
@@ -66,7 +67,7 @@ class MotorReunion:
     def escuchar_idiomas(self, idiomas=None, segundos_max=9.0, silencio_fin=1.3,
                          umbral=None, cancelar=None):
         if self.textos:
-            time.sleep(0.01)
+            time.sleep(self.retraso)
             return "es", self.textos.pop(0)
         for _ in range(300):
             if cancelar is not None and cancelar.is_set():
@@ -225,6 +226,156 @@ def _acta():
         assert "Acta guardada" in app.chat.get("1.0", "end")
         return f"{destino.stat().st_size} bytes"
     finally:
+        app._cerrar()
+
+
+@prueba("La herramienta iniciar_reunion acepta el audio del sistema")
+def _tool_fuente():
+    modos.limpiar()
+    registry.ejecutar(
+        "iniciar_reunion",
+        {"ruta": "C:\\MisDocumentos\\Acta_Reunion.docx", "fuente": "sistema"},
+    )
+    pedido = modos.tomar_solicitud()
+    assert pedido is not None and pedido["tipo"] == "reunion", pedido
+    assert pedido["fuente"] == "sistema", pedido
+    modos.limpiar()
+    registry.ejecutar("iniciar_reunion", {"fuente": "ambos"})
+    assert modos.tomar_solicitud()["fuente"] == "ambos"
+    modos.limpiar()
+    registry.ejecutar("iniciar_reunion", {"fuente": "inventada"})
+    assert modos.tomar_solicitud()["fuente"] == "", "fuente inválida debe quedar vacía"
+    return "microfono/sistema/ambos"
+
+
+@prueba("Reunión: escucha micrófono y audio del sistema a la vez sin duplicar")
+def _dos_fuentes():
+    micro = MotorReunion(
+        ["Estamos en la sala", "Hola a todos", "terminar reunión"], retraso=0.15
+    )
+    sistema = MotorReunion(
+        [
+            "Hola a todos",
+            "Buenos días desde la videollamada",
+            "Acordamos revisar el presupuesto",
+        ],
+        retraso=0.03,
+    )
+    lineas: list[tuple[str, str, str]] = []
+    fin: dict = {}
+    reunion = ModoReunion(
+        micro,
+        _config(),
+        motor_sistema=sistema,
+        on_texto_origen=lambda idioma, texto, origen: lineas.append(
+            (idioma, texto, origen)
+        ),
+        on_fin=lambda transcripcion, motivo: fin.update(
+            transcripcion=transcripcion, motivo=motivo
+        ),
+    )
+    assert reunion.iniciar() is True
+    reunion.esperar(8)
+    assert fin.get("motivo") == "frase_parada", fin
+    origenes = {origen for _i, _t, origen in lineas}
+    assert origenes == {"microfono", "sistema"}, lineas
+    texto = fin["transcripcion"]
+    assert "Estamos en la sala" in texto and "desde la videollamada" in texto, texto
+    assert "Micrófono" in texto and "Sistema" in texto, texto
+    assert texto.count("Hola a todos") == 1, texto
+    return f"{len(lineas)} intervenciones de 2 fuentes"
+
+
+@prueba("Reunión: modo solo audio del sistema (sin micrófono)")
+def _solo_sistema():
+    sistema = MotorReunion(
+        ["Punto uno desde la videollamada", "Punto dos del acta"], retraso=0.05
+    )
+    lineas: list[tuple[str, str]] = []
+    fin: dict = {}
+    reunion = ModoReunion(
+        None,
+        _config(),
+        motor_sistema=sistema,
+        on_texto_origen=lambda idioma, texto, origen: lineas.append((texto, origen)),
+        on_fin=lambda transcripcion, motivo: fin.update(
+            transcripcion=transcripcion, motivo=motivo
+        ),
+    )
+    assert reunion.iniciar() is True
+    for _ in range(100):
+        if len(lineas) >= 2:
+            break
+        time.sleep(0.03)
+    reunion.detener()
+    reunion.esperar(6)
+    assert len(lineas) == 2, lineas
+    assert all(origen == "sistema" for _t, origen in lineas), lineas
+    assert "Punto uno desde la videollamada" in fin["transcripcion"], fin
+    assert "Sistema" in fin["transcripcion"]
+    assert fin["motivo"] == "detenido", fin
+    return "solo sistema"
+
+
+@prueba("Audio del sistema: conversión a 16 kHz y detección de loopback")
+def _audio_sistema():
+    import numpy as np
+
+    from nexo import audio_sistema
+
+    # 1 segundo de tono a 48 kHz mono -> 16000 muestras int16
+    tono = (np.sin(2 * np.pi * 440 * np.linspace(0, 1, 48000, endpoint=False)) * 8000).astype(
+        np.int16
+    )
+    convertido = audio_sistema._a_16k_mono(tono.tobytes(), 1, 48000)
+    assert convertido is not None and len(convertido) == 16000, len(convertido or [])
+    assert convertido.dtype == np.int16
+    # Estéreo: mezcla los dos canales
+    estereo = np.repeat(tono[:4800], 2)
+    convertido = audio_sistema._a_16k_mono(estereo.tobytes(), 2, 48000)
+    assert len(convertido) == 1600, len(convertido or [])
+    assert isinstance(audio_sistema.disponible(), bool)
+    assert isinstance(audio_sistema.loopback_disponible(), bool)
+    return "16 kHz y loopback consultable"
+
+
+@prueba("La ventana activa el modo reunión solo con audio del sistema")
+def _ventana_sistema():
+    from nexo import audio_sistema
+    from nexo.gui import VentanaNexo
+
+    sistema = MotorReunion(["Hola desde la videollamada"], retraso=0.05)
+    app = VentanaNexo(config=_config())
+    app.withdraw()
+    app.motor_voz = lambda forzar=False: MotorReunion([])
+    app._generar_acta = lambda transcripcion: None
+    try:
+        with mock.patch.object(
+            audio_sistema, "loopback_disponible", return_value=True
+        ), mock.patch.object(
+            audio_sistema,
+            "MotorSistema",
+            lambda motor, config=None: sistema,
+        ):
+            assert app._iniciar_reunion(fuente="sistema") is True
+            assert app._reunion is not None and app._reunion.activo
+            for _ in range(120):
+                app.update()
+                if "videollamada" in app.chat.get("1.0", "end"):
+                    break
+                time.sleep(0.02)
+            contenido = app.chat.get("1.0", "end")
+            assert "videollamada" in contenido and "Sistema" in contenido, contenido[-400:]
+            assert "audio del sistema" in contenido, contenido[-400:]
+            app._detener_modos()
+            for _ in range(100):
+                app.update()
+                if app._reunion is None:
+                    break
+                time.sleep(0.02)
+        return "audio del sistema en la ventana"
+    finally:
+        app._detener_modos()
         app._cerrar()
 
 

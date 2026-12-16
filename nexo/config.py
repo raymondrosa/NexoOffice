@@ -1,4 +1,4 @@
-"""Configuración persistente del asistente (config.json junto al proyecto)."""
+﻿"""Configuración persistente del asistente (config.json junto al proyecto)."""
 
 from __future__ import annotations
 
@@ -45,6 +45,7 @@ VALORES_POR_DEFECTO: dict[str, Any] = {
     "mic_nombre": "",
     "idioma_voz": "auto",
     "avisos_sonoros": True,
+    "reunion_fuente": "microfono",
     "voz_velocidad": 175,
     "voz_volumen": 1.0,
     "stt_habilitado": True,

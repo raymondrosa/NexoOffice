@@ -50,6 +50,11 @@ FUENTES_CHAT = (
     "Consolas",
 )
 TAMANOS_CHAT = ("9", "10", "11", "12", "13", "14", "16", "18", "20")
+FUENTES_REUNION = (
+    ("Micrófono (solo tu micrófono)", "microfono"),
+    ("Audio del sistema (lo que suena en la PC)", "sistema"),
+    ("Micrófono + audio del sistema", "ambos"),
+)
 
 from .voces import (  # noqa: E402  (catálogo de voces neuronales)
     VOZ_ES_DEFECTO,
@@ -211,6 +216,13 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
         except (TypeError, ValueError):
             tamano_actual = 11
         self.var_tamano = tk.StringVar(value=str(tamano_actual))
+        _fuente_reunion = str(self.config_obj.get("reunion_fuente") or "microfono")
+        self.var_reunion_fuente = tk.StringVar(
+            value=next(
+                (etiqueta for etiqueta, valor in FUENTES_REUNION if valor == _fuente_reunion),
+                FUENTES_REUNION[0][0],
+            )
+        )
         self.var_voz_nombre = tk.StringVar(
             value=etiqueta_de(
                 self.config_obj.voz_nombre or VOZ_ES_DEFECTO, "es"
@@ -650,6 +662,33 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
         ).grid(row=fila, column=1, columnspan=2, sticky="we")
 
         fila += 1
+        self._etiqueta(cont, "Reunión: escuchar").grid(row=fila, column=0, sticky="w", pady=4)
+        ttk.Combobox(
+            cont,
+            textvariable=self.var_reunion_fuente,
+            values=[etiqueta for etiqueta, _valor in FUENTES_REUNION],
+            state="readonly",
+            font=(FUENTE, 10),
+            width=34,
+            style="Nexo.TCombobox",
+        ).grid(row=fila, column=1, columnspan=2, sticky="we", pady=4)
+        fila += 1
+        tk.Label(
+            cont,
+            text=(
+                "Para videollamadas elige «Audio del sistema» o «Micrófono + audio del "
+                "sistema»: así se transcribe lo que sale por los altavoces aunque tu "
+                "micrófono esté silenciado. El botón «Reunión» te deja cambiarlo al empezar."
+            ),
+            bg=FONDO,
+            fg=TEXTO_SUAVE,
+            font=(FUENTE, 8),
+            anchor="w",
+            justify="left",
+            wraplength=520,
+        ).grid(row=fila, column=1, columnspan=2, sticky="we")
+
+        fila += 1
         self._etiqueta(cont, "Velocidad").grid(row=fila, column=0, sticky="w", pady=4)
         self._escala(cont, self.var_velocidad, 120, 260).grid(
             row=fila, column=1, columnspan=2, sticky="we", pady=4
@@ -956,6 +995,14 @@ class PanelAjustes(_DialogoConCola, tk.Toplevel):
         cfg.voz_activa = bool(self.var_voz.get())
         cfg.voz_leer_respuestas = bool(self.var_leer.get())
         cfg.avisos_sonoros = bool(self.var_avisos.get())
+        cfg.reunion_fuente = next(
+            (
+                valor
+                for etiqueta, valor in FUENTES_REUNION
+                if etiqueta == self.var_reunion_fuente.get().strip()
+            ),
+            "microfono",
+        )
         cfg.voz_nombre = (
             id_desde_etiqueta(self.var_voz_nombre.get(), "es") or cfg.voz_nombre
         )
@@ -1771,6 +1818,154 @@ class DialogoIdiomas(tk.Toplevel):
         self.destroy()
 
 
+class DialogoFuenteReunion(tk.Toplevel):
+    """Elige si la reunión escucha el micrófono, el audio del sistema o ambos."""
+
+    def __init__(self, padre, actual: str = "microfono"):
+        super().__init__(padre)
+        self.resultado: str | None = None
+        self.title("Modo reunión")
+        self.configure(bg=FONDO)
+        self.resizable(False, False)
+        self.transient(padre)
+        self.grab_set()
+
+        from . import audio_sistema
+
+        self._hay_sistema = audio_sistema.loopback_disponible()
+        self._salida = audio_sistema.nombre_salida() if self._hay_sistema else ""
+        deseado = str(actual or "microfono").strip().lower()
+        if deseado not in ("microfono", "sistema", "ambos"):
+            deseado = "microfono"
+        if deseado != "microfono" and not self._hay_sistema:
+            deseado = "microfono"
+        self.var = tk.StringVar(value=deseado)
+
+        cont = tk.Frame(self, bg=FONDO, padx=22, pady=18)
+        cont.pack(fill="both", expand=True)
+        tk.Label(
+            cont,
+            text="¿Qué debe escuchar la reunión?",
+            bg=FONDO,
+            fg=TEXTO,
+            font=(FUENTE, 13, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+        tk.Label(
+            cont,
+            text=(
+                "En videollamadas, «Audio del sistema» transcribe lo que se oye en la PC "
+                "aunque tu micrófono esté silenciado. «Micrófono + audio del sistema» "
+                "captura también a quienes están en la sala; se evitan frases duplicadas."
+            ),
+            bg=FONDO,
+            fg=TENUE,
+            font=(FUENTE, 9),
+            anchor="w",
+            justify="left",
+            wraplength=470,
+        ).pack(fill="x", pady=(4, 12))
+
+        for etiqueta, valor in FUENTES_REUNION:
+            disponible = valor == "microfono" or self._hay_sistema
+            boton = tk.Radiobutton(
+                cont,
+                text=etiqueta,
+                variable=self.var,
+                value=valor,
+                bg=FONDO,
+                fg=TEXTO if disponible else TENUE,
+                activebackground=FONDO,
+                activeforeground=TEXTO,
+                selectcolor=PANEL_ALT,
+                font=(FUENTE, 10),
+                anchor="w",
+                justify="left",
+                highlightthickness=0,
+                state="normal" if disponible else "disabled",
+            )
+            boton.pack(fill="x", pady=2)
+
+        if self._hay_sistema:
+            detalle = (
+                f"Salida que se escuchará: {self._salida} (la salida predeterminada de Windows)."
+                if self._salida
+                else "Se escuchará la salida predeterminada de Windows."
+            )
+            tk.Label(
+                cont,
+                text=detalle + " No se guarda audio, solo el texto transcrito.",
+                bg=FONDO,
+                fg=TEXTO_SUAVE,
+                font=(FUENTE, 8),
+                anchor="w",
+                justify="left",
+                wraplength=470,
+            ).pack(fill="x", pady=(8, 0))
+        else:
+            tk.Label(
+                cont,
+                text=(
+                    "No se detectó audio del sistema. Ejecuta instalar.bat (instala "
+                    "pyaudiowpatch) o revisa que Windows tenga una salida de audio activa."
+                ),
+                bg=FONDO,
+                fg=AVISO,
+                font=(FUENTE, 8),
+                anchor="w",
+                justify="left",
+                wraplength=470,
+            ).pack(fill="x", pady=(8, 0))
+
+        botones = tk.Frame(cont, bg=FONDO)
+        botones.pack(fill="x", pady=(16, 0))
+        tk.Button(
+            botones,
+            text="Cancelar",
+            command=self.destroy,
+            bg=PANEL_ALT,
+            fg=TEXTO,
+            activebackground=BORDE,
+            relief="flat",
+            font=(FUENTE, 9, "bold"),
+            cursor="hand2",
+            bd=0,
+            padx=12,
+            pady=6,
+        ).pack(side="right", padx=(6, 0))
+        tk.Button(
+            botones,
+            text="Comenzar",
+            command=self._empezar,
+            bg=ACENTO,
+            fg="#ffffff",
+            activebackground=ACENTO_SUAVE,
+            relief="flat",
+            font=(FUENTE, 9, "bold"),
+            cursor="hand2",
+            bd=0,
+            padx=12,
+            pady=6,
+        ).pack(side="right")
+
+        self.bind("<Escape>", lambda _e: self.destroy())
+        self.update_idletasks()
+        x = padre.winfo_rootx() + max(0, (padre.winfo_width() - self.winfo_width()) // 2)
+        y = padre.winfo_rooty() + max(0, (padre.winfo_height() - self.winfo_height()) // 3)
+        self.geometry(f"+{x}+{y}")
+        self.wait_window(self)
+
+    def _empezar(self) -> None:
+        seleccion = str(self.var.get() or "microfono")
+        if seleccion in ("sistema", "ambos") and not self._hay_sistema:
+            messagebox.showwarning(
+                "Modo reunión", "No hay audio del sistema disponible.", parent=self
+            )
+            return
+        self.resultado = seleccion
+        self.destroy()
+
+
 # ================================================================ ventana
 class VentanaNexo(tk.Tk):
     def __init__(self, config: Config | None = None) -> None:
@@ -2085,6 +2280,22 @@ class VentanaNexo(tk.Tk):
     def _abrir_memoria(self) -> None:
         DialogoMemoria(self)
 
+    def _abrir_reunion(self) -> None:
+        """Botón/menú Reunión: pregunta la fuente de audio y arranca el modo."""
+        if self._modo_voz_activo():
+            self._detener_modos()
+            return
+        actual = str(self.config_obj.get("reunion_fuente") or "microfono")
+        dialogo = DialogoFuenteReunion(self, actual=actual)
+        if not dialogo.resultado:
+            return
+        self.config_obj.reunion_fuente = dialogo.resultado
+        try:
+            self.config_obj.guardar()
+        except OSError:
+            pass
+        self._iniciar_reunion(fuente=dialogo.resultado)
+
     # ------------------------------------------------------------ menú
     def _crear_opciones_menu(self) -> None:
         """Crea las opciones del menú desplegable de la cabecera."""
@@ -2120,7 +2331,7 @@ class VentanaNexo(tk.Tk):
         self.boton_voz = opcion("Voz: sí", self._alternar_voz)
         self.boton_continuo = opcion("Manos libres", self._alternar_continuo)
         self.boton_interprete = opcion("Intérprete", self._iniciar_interprete)
-        self.boton_reunion = opcion("Reunión", self._iniciar_reunion)
+        self.boton_reunion = opcion("Reunión", self._abrir_reunion)
 
     def _alternar_menu(self) -> None:
         """Muestra u oculta el menú desplegable."""
@@ -2365,8 +2576,18 @@ class VentanaNexo(tk.Tk):
         elif tipo == "pedido_modo":
             self._pedido_modo = dict(datos or {})
         elif tipo == "reunion_texto":
-            idioma, texto = datos
+            partes = tuple(datos or ())
+            if len(partes) >= 3:
+                idioma, texto, origen = partes[0], partes[1], partes[2]
+            elif len(partes) >= 2:
+                idioma, texto, origen = partes[0], partes[1], "microfono"
+            else:
+                idioma, texto, origen = "es", "", "microfono"
             etiqueta = "ES" if str(idioma).lower().startswith("es") else "EN"
+            if origen == "sistema":
+                etiqueta += " · Sistema"
+            elif getattr(self, "_reunion_fuente_actual", "microfono") == "ambos":
+                etiqueta += " · Micrófono"
             self._insertar(f"\n[{etiqueta} · {_hora()}] {texto}\n", "mensaje_usuario")
         elif tipo == "reunion_fin":
             transcripcion, motivo = datos
@@ -2509,11 +2730,19 @@ class VentanaNexo(tk.Tk):
             return True
         return False
 
-    def _puede_usar_modo_voz(self, silencioso: bool = False) -> bool:
+    def _puede_usar_modo_voz(
+        self,
+        silencioso: bool = False,
+        *,
+        solo_escucha: bool = False,
+        requiere_microfono: bool = True,
+    ) -> bool:
         """Comprueba clave, voz, motor y micrófono antes de arrancar un modo.
 
         Con ``silencioso=True`` (petición natural del asistente) los avisos van al
-        chat en vez de abrir ventanas modales.
+        chat en vez de abrir ventanas modales. Con ``solo_escucha=True`` (modo
+        reunión) no exige voz ni altavoz, porque solo transcribe. Con
+        ``requiere_microfono=False`` permite reuniones solo con audio del sistema.
         """
 
         def avisar(titulo: str, texto: str, icono: str = "info") -> None:
@@ -2530,7 +2759,7 @@ class VentanaNexo(tk.Tk):
                 "Para conversar por voz necesito la clave API. Abre Ajustes y pégala.",
             )
             return False
-        if not self.config_obj.voz_activa:
+        if not solo_escucha and not self.config_obj.voz_activa:
             avisar("Voz desactivada", "Activa la voz con el botón «Voz» o desde Ajustes.")
             return False
         motor = self.motor_voz()
@@ -2541,26 +2770,28 @@ class VentanaNexo(tk.Tk):
                 "warning",
             )
             return False
-        try:
-            if not motor.stt_disponible():
-                avisar(
-                    "Micrófono",
-                    "No hay micrófono disponible o falta el reconocimiento de voz.",
-                    "warning",
-                )
-                return False
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            if not motor.disponible:
-                avisar(
-                    "Altavoz",
-                    "No hay ninguna voz para responder. Prueba «Probar voz» en Ajustes.",
-                    "warning",
-                )
-                return False
-        except Exception:  # noqa: BLE001
-            pass
+        if requiere_microfono:
+            try:
+                if not motor.stt_disponible():
+                    avisar(
+                        "Micrófono",
+                        "No hay micrófono disponible o falta el reconocimiento de voz.",
+                        "warning",
+                    )
+                    return False
+            except Exception:  # noqa: BLE001
+                pass
+        if not solo_escucha:
+            try:
+                if not motor.disponible:
+                    avisar(
+                        "Altavoz",
+                        "No hay ninguna voz para responder. Prueba «Probar voz» en Ajustes.",
+                        "warning",
+                    )
+                    return False
+            except Exception:  # noqa: BLE001
+                pass
         return True
 
     def _barra_modo(self, texto: str, accion) -> None:
@@ -2755,40 +2986,87 @@ class VentanaNexo(tk.Tk):
         if tipo == "reunion":
             if self._modo_voz_activo():
                 self._detener_modos()
-            if not self._puede_usar_modo_voz(silencioso=True):
-                return
-            self._iniciar_reunion(ruta=str(pedido.get("ruta") or ""))
+            self._iniciar_reunion(
+                ruta=str(pedido.get("ruta") or ""),
+                fuente=str(pedido.get("fuente") or ""),
+                silencioso=True,
+            )
 
-    def _iniciar_reunion(self, ruta: str = "") -> bool:
-        """Activa el modo reunión: toma apuntes sin responder y luego crea un acta."""
+    def _iniciar_reunion(self, ruta: str = "", fuente: str = "", silencioso: bool = False) -> bool:
+        """Activa el modo reunión: toma apuntes sin responder y luego crea un acta.
+
+        ``fuente``: "microfono", "sistema" (audio del sistema / videollamada) o
+        "ambos". Si se omite, usa la preferencia guardada en ``reunion_fuente``.
+        """
+        from . import audio_sistema
         from .reunion import ModoReunion
 
         if self._reunion is not None and self._reunion.activo:
             return False
-        if not self._puede_usar_modo_voz():
+        fuente = str(
+            fuente or self.config_obj.get("reunion_fuente") or "microfono"
+        ).strip().lower()
+        if fuente not in ("microfono", "sistema", "ambos"):
+            fuente = "microfono"
+        usar_microfono = fuente in ("microfono", "ambos")
+        usar_sistema = fuente in ("sistema", "ambos")
+        if usar_sistema and not audio_sistema.loopback_disponible():
+            self._agregar_sistema(
+                "No pude activar el audio del sistema: no encontré una salida de audio WASAPI. "
+                "Revisa los altavoces/auriculares de Windows o ejecuta instalar.bat."
+            )
+            return False
+        if not self._puede_usar_modo_voz(
+            silencioso=silencioso,
+            solo_escucha=True,
+            requiere_microfono=usar_microfono,
+        ):
             return False
         self._ruta_acta = str(ruta or "").strip()
+        self._reunion_fuente_actual = fuente
+        motor_microfono = self.motor_voz() if usar_microfono else None
+        motor_reconocimiento = motor_microfono or self.motor_voz()
+        motor_sistema = (
+            audio_sistema.MotorSistema(motor_reconocimiento, self.config_obj)
+            if usar_sistema
+            else None
+        )
         reunion = ModoReunion(
-            self.motor_voz(),
+            motor_microfono,
             self.config_obj,
-            on_texto=lambda idioma, texto: self.emitir("reunion_texto", (idioma, texto)),
+            motor_sistema=motor_sistema,
+            on_texto_origen=lambda idioma, texto, origen: self.emitir(
+                "reunion_texto", (idioma, texto, origen)
+            ),
             on_estado=lambda texto: self.emitir("estado", texto),
             on_fin=self._fin_reunion,
         )
         if not reunion.iniciar():
-            self._agregar_sistema("No pude iniciar el modo reunión. Revisa el micrófono.")
+            self._agregar_sistema(
+                "No pude iniciar el modo reunión. Revisa el micrófono o la salida de audio."
+            )
             return False
         self._reunion = reunion
         self.boton_continuo.config(text="Detener", bg=ERROR, activebackground="#ff9a94")
         self.boton_mic.config(state="disabled")
+        detalle = {
+            "microfono": "micrófono",
+            "sistema": "audio del sistema",
+            "ambos": "micrófono + audio del sistema",
+        }[fuente]
+        cierre = (
+            "Di «terminar reunión» o pulsa Detener"
+            if usar_microfono
+            else "Pulsa Detener"
+        )
         self._barra_modo(
-            "REUNIÓN · Tomando apuntes en español e inglés. Habla cualquiera; no respondo para "
-            "no interrumpir. Di «terminar reunión» o pulsa Detener para generar el acta.",
+            f"REUNIÓN ({detalle}) · Tomando apuntes en español e inglés. "
+            f"Habla cualquiera; no respondo para no interrumpir. {cierre} para generar el acta.",
             self._detener_modos,
         )
         self._agregar_sistema(
-            "Modo reunión activado: estoy transcribiendo lo que dicen todos. Al terminar crearé "
-            "el acta en Word."
+            f"Modo reunión activado ({detalle}). Estoy transcribiendo lo que dicen; "
+            "al terminar crearé el acta en Word."
         )
         return True
 
@@ -2827,7 +3105,10 @@ class VentanaNexo(tk.Tk):
                                 "## Tareas y responsables (si se mencionan)\n"
                                 "## Próximos pasos\n"
                                 "No inventes nombres ni acuerdos; si algo no está claro, indícalo. "
-                                "Sé concreto y breve."
+                                "Sé concreto y breve. Las líneas marcadas «Sistema» son voces "
+                                "que llegan por la computadora (videollamada) y las marcadas "
+                                "«Micrófono» son de la sala; úsalas para entender, pero no las "
+                                "menciones como etiquetas en el acta."
                             ),
                         },
                         {"role": "user", "content": "Transcripción:\n\n" + texto[:14000]},

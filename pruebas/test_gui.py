@@ -1,4 +1,4 @@
-"""Pruebas de la interfaz gráfica (construcción, disposición y ajustes).
+﻿"""Pruebas de la interfaz gráfica (construcción, disposición y ajustes).
 
 Necesita un escritorio disponible: en Windows normal lo hay. Si no puede abrir
 Tkinter, las pruebas se marcan como OMITIDAS en vez de fallar.
@@ -227,6 +227,8 @@ def _guardar_ajustes():
         panel.var_vision.set("google/gemini-2.5-flash")
         assert hasattr(panel, "var_fondo"), "falta el fondo del chat"
         panel.var_fondo.set("")
+        assert hasattr(panel, "var_reunion_fuente"), "falta la fuente de audio de reunión"
+        panel.var_reunion_fuente.set("Micrófono + audio del sistema")
         panel._guardar()
         assert panel.guardado, "el panel no marcó guardado"
         assert CONFIG_TEMPORAL.exists(), "no se escribió el archivo de configuración"
@@ -241,6 +243,7 @@ def _guardar_ajustes():
             "modelo_vision"
         )
         assert recargada.get("idioma_voz") == "en", recargada.get("idioma_voz")
+        assert recargada.get("reunion_fuente") == "ambos", recargada.get("reunion_fuente")
         assert recargada.get("voz_nombre") == "es-ES-AlvaroNeural", recargada.get("voz_nombre")
         assert recargada.get("voz_ingles") == "en-GB-RyanNeural", recargada.get("voz_ingles")
         assert "Asistente Renombrado" in app.title(), app.title()
